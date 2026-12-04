@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Subtitle Offset Studio</title>
+  <style>
+    :root { --ink:#19292d; --muted:#506064; --line:#c7d1cd; --paper:#fafbf7; --accent:#225d55; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:var(--paper); font:16px/1.55 "Inter",system-ui,sans-serif; }
+    main { width:min(100% - 2rem,920px); margin:2.7rem auto 5rem; }
+    header { border-top:5px solid var(--accent); border-bottom:1px solid var(--line); padding:1.8rem 0 1.6rem; margin-bottom:1.5rem; }
+    h1 { font-family:Georgia,"Times New Roman",serif; font-weight:500; font-size:clamp(2.5rem,7vw,4.6rem); line-height:1.04; letter-spacing:-.045em; margin:.2rem 0 .65rem; }
+    h2 { font-size:1.18rem; margin:.3rem 0 .8rem; }
+    p { margin:.45rem 0; }
+    header p,small,.hint { color:var(--muted); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:1rem; }
+    section { border:1px solid var(--line); border-radius:.55rem; background:white; padding:clamp(.9rem,3vw,1.5rem); margin:1rem 0; }
+    label { display:block; font-weight:600; margin:.55rem 0; }
+    input,select,textarea { display:block; width:100%; border:1px solid #909d9a; border-radius:.3rem; background:white; color:var(--ink); font:inherit; padding:.55rem .65rem; margin-top:.25rem; }
+    textarea,pre,code { font: .93rem/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; }
+    textarea { min-height:9rem; resize:vertical; }
+    pre { margin:0; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
+    :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+    .actions { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin:.9rem 0 .3rem; }
+    button { background:white; color:var(--ink); border:1px solid #899793; border-radius:.35rem; padding:.55rem .9rem; font:600 .94rem/1.3 inherit; font-family:inherit; font-weight:600; cursor:pointer; }
+    button.primary { background:var(--accent); color:white; border-color:var(--accent); }
+    button:disabled { opacity:.5; cursor:default; }
+    #status { min-height:1.5rem; color:var(--accent); margin:.7rem 0; font-weight:600; }
+    #status.error { color:#992f2d; }
+    .scroll { overflow:auto; }
+    table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+    td,th { border-bottom:1px solid var(--line); padding:.5rem; text-align:left; vertical-align:top; }
+    footer { border-top:1px solid var(--line); padding-top:.8rem; color:var(--muted); font-size:.9rem; }
+    a { color:var(--accent); }
+    
+  </style>
+</head>
+<body>
+<main>
+<header><h1>Subtitle Offset Studio</h1><p>Move an entire subtitle track earlier or later and preview the result before saving.</p><p lang="zh-CN">在本地批量平移 SRT 或 WebVTT 字幕，预览后导出。</p></header>
+<section>
+<label for="file">Open subtitles · 打开字幕</label><input id="file" type="file" accept=".srt,.vtt,text/plain,text/vtt">
+<label for="source">Source text · 字幕原文</label><textarea id="source" spellcheck="false"></textarea>
+<div class="grid"><label>Offset in seconds · 偏移秒数<input id="offset" type="number" value="1.5" step="0.001"></label><p class="hint">Positive values delay subtitles. Cues crossing zero are trimmed. Cues ending at or before zero are removed.</p></div>
+<div class="actions"><button class="primary" id="apply">Preview · 预览</button><button id="save" disabled>Download result · 导出</button><button id="demo">Load example · 示例</button></div></section>
+<section><h2>Output · 输出</h2><pre id="out"></pre></section>
+<p id="status" role="status" aria-live="polite"></p>
+<footer>Runs locally in your browser · <a href="https://github.com/DamienHarry/subtitle-offset-studio">Source and usage</a> · MIT</footer>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+function statusMessage(message, error = false) {
+  $("status").textContent = message;
+  $("status").classList.toggle("error", error);
+}
+function downloadText(name, content, type = "text/plain;charset=utf-8") {
+  const url = URL.createObjectURL(new Blob([content], {type}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function toMs(value) {
+  const parts = value.replace(",", ".").split(":");
+  const seconds = Number(parts.pop());
+  const minutes = Number(parts.pop());
+  return Math.round(((Number(parts[0] || 0) * 60 + minutes) * 60 + seconds) * 1000);
+}
+function stamp(ms, vtt) {
+  const pad = n => String(n).padStart(2, "0");
+  return pad(Math.floor(ms / 3600000)) + ":" + pad(Math.floor(ms / 60000) % 60) + ":" +
+    pad(Math.floor(ms / 1000) % 60) + (vtt ? "." : ",") + String(ms % 1000).padStart(3, "0");
+}
+function shiftTrack(source, seconds) {
+  if (String(seconds).trim() === "" || !Number.isFinite(Number(seconds)) || Math.abs(seconds) > 864000)
+    throw Error("Enter an offset within ±10 days.");
+  const delta = Math.round(Number(seconds) * 1000);
+  const blocks = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim().split(/\n[ \t]*\n+/);
+  const vtt = /^WEBVTT(?:[ \t\n]|$)/.test(blocks[0]);
+  const output = vtt ? [blocks.shift()] : [];
+  const time = /^(?:(?:\d{2,}):)?[0-5]\d:[0-5]\d[.,]\d{3}$/;
+  let total = 0, dropped = 0, trimmed = 0;
+  for (const block of blocks) {
+    if (vtt && /^(?:NOTE(?:[ \t\n]|$)|STYLE(?:\n|$)|REGION(?:\n|$))/.test(block)) {
+      output.push(block);
+      continue;
+    }
+    const lines = block.split("\n");
+    const i = lines[0].includes("-->") ? 0 : 1;
+    const match = (lines[i] || "").match(/^(\S+)[ \t]+-->[ \t]+(\S+)(.*)$/);
+    if (!match || !time.test(match[1]) || !time.test(match[2]) || lines.length <= i + 1)
+      throw Error("Invalid cue near block " + (total + 1) + ". Check timestamps and blank lines.");
+    if (vtt && /<\d{2}[:\d.,]+>/.test(lines.slice(i + 1).join("\n")))
+      throw Error("Inline karaoke timestamps are not supported.");
+    const start = toMs(match[1]), end = toMs(match[2]);
+    if (end <= start) throw Error("A cue ends before or at its start.");
+    total++;
+    if (end + delta <= 0) { dropped++; continue; }
+    if (start + delta < 0) trimmed++;
+    lines[i] = stamp(Math.max(0, start + delta), vtt) + " --> " + stamp(end + delta, vtt) + match[3];
+    if (!vtt && i === 1 && /^\d+$/.test(lines[0])) lines[0] = String(total - dropped);
+    output.push(lines.join("\n"));
+  }
+  if (!total) throw Error("No timed cues found.");
+  return {text:output.join("\n\n") + (output.length ? "\n" : ""), ext:vtt ? "vtt" : "srt", total, dropped, trimmed};
+}
+let result;
+function invalidate() { result = null; $("out").textContent = ""; $("save").disabled = true; statusMessage(""); }
+function preview() {
+  invalidate();
+  try {
+    result = shiftTrack($("source").value, $("offset").value);
+    $("out").textContent = result.text;
+    $("save").disabled = false;
+    statusMessage(result.total + " cues · " + result.trimmed + " trimmed · " + result.dropped + " removed");
+  } catch (e) { statusMessage(e.message, true); }
+}
+function sample() {
+  $("source").value = "1\n00:00:00,500 --> 00:00:02,000\nWelcome back.\n\n2\n00:00:03,200 --> 00:00:05,700\n第二幕 · Scene two";
+  $("offset").value = "1.5";
+  preview();
+}
+$("source").oninput = $("offset").oninput = invalidate;
+$("file").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try { $("source").value = await file.text(); preview(); } catch { invalidate(); statusMessage("Could not read file.", true); }
+};
+$("apply").onclick = preview;
+$("demo").onclick = sample;
+$("save").onclick = () => { if (result) downloadText("shifted." + result.ext, result.text); };
+sample();
+</script>
+</body>
+</html>
