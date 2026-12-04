@@ -40,11 +40,12 @@
 <body>
 <main>
 <header><h1>Subtitle Offset Studio</h1><p>Move an entire subtitle track earlier or later and preview the result before saving.</p><p lang="zh-CN">在本地批量平移 SRT 或 WebVTT 字幕，预览后导出。</p></header>
+<p><a href="./rehearsal/">戏曲排练台 · 按角色找唱词、单句循环</a></p>
 <section>
 <label for="file">Open subtitles · 打开字幕</label><input id="file" type="file" accept=".srt,.vtt,text/plain,text/vtt">
 <label for="source">Source text · 字幕原文</label><textarea id="source" spellcheck="false"></textarea>
-<div class="grid"><label>Offset in seconds · 偏移秒数<input id="offset" type="number" value="1.5" step="0.001"></label><p class="hint">Positive values delay subtitles. Cues crossing zero are trimmed. Cues ending at or before zero are removed.</p></div>
-<div class="actions"><button class="primary" id="apply">Preview · 预览</button><button id="save" disabled>Download result · 导出</button><button id="demo">Load example · 示例</button></div></section>
+<div class="grid"><label>Offset in seconds · 偏移秒数<input id="offset" type="number" value="1.5" step="0.001"></label><label>Drift correction · 每小时额外校正（秒）<input id="drift" type="number" step="0.001" value="0" min="-600" max="600"></label><p class="hint">Positive values delay subtitles. Cues crossing zero are trimmed. Cues ending at or before zero are removed.</p></div>
+<div class="actions"><button class="primary" id="apply">Preview · 预览</button><button id="save" disabled>Download result · 导出</button><button id="demo">Load example · 示例</button><button id="opera">Try a rehearsal · 戏曲排练</button></div></section>
 <section><h2>Output · 输出</h2><pre id="out"></pre></section>
 <p id="status" role="status" aria-live="polite"></p>
 <footer>Runs locally in your browser · <a href="https://github.com/DamienHarry/subtitle-offset-studio">Source and usage</a> · MIT</footer>
@@ -75,7 +76,9 @@ function stamp(ms, vtt) {
   return pad(Math.floor(ms / 3600000)) + ":" + pad(Math.floor(ms / 60000) % 60) + ":" +
     pad(Math.floor(ms / 1000) % 60) + (vtt ? "." : ",") + String(ms % 1000).padStart(3, "0");
 }
-function shiftTrack(source, seconds) {
+function shiftTrack(source, seconds, drift = 0) {
+  if (String(drift).trim() === "" || !Number.isFinite(Number(drift)) || Math.abs(drift) > 600) throw Error("Use a drift within ±600 seconds per hour.");
+  const rate = 1 + Number(drift) / 3600;
   if (String(seconds).trim() === "" || !Number.isFinite(Number(seconds)) || Math.abs(seconds) > 864000)
     throw Error("Enter an offset within ±10 days.");
   const delta = Math.round(Number(seconds) * 1000);
@@ -96,8 +99,10 @@ function shiftTrack(source, seconds) {
       throw Error("Invalid cue near block " + (total + 1) + ". Check timestamps and blank lines.");
     if (vtt && /<\d{2}[:\d.,]+>/.test(lines.slice(i + 1).join("\n")))
       throw Error("Inline karaoke timestamps are not supported.");
-    const start = toMs(match[1]), end = toMs(match[2]);
-    if (end <= start) throw Error("A cue ends before or at its start.");
+    const originalStart = toMs(match[1]), originalEnd = toMs(match[2]);
+    if (originalEnd <= originalStart) throw Error("A cue ends before or at its start.");
+    const start = Math.round(originalStart * rate), end = Math.max(start + 1, Math.round(originalEnd * rate));
+    if (!Number.isSafeInteger(start+delta) || !Number.isSafeInteger(end+delta)) throw Error("Cue exceeds the supported timestamp range.");
     total++;
     if (end + delta <= 0) { dropped++; continue; }
     if (start + delta < 0) trimmed++;
@@ -113,7 +118,7 @@ function invalidate() { result = null; $("out").textContent = ""; $("save").disa
 function preview() {
   invalidate();
   try {
-    result = shiftTrack($("source").value, $("offset").value);
+    result = shiftTrack($("source").value, $("offset").value, $("drift").value);
     $("out").textContent = result.text;
     $("save").disabled = false;
     statusMessage(result.total + " cues · " + result.trimmed + " trimmed · " + result.dropped + " removed");
@@ -121,10 +126,14 @@ function preview() {
 }
 function sample() {
   $("source").value = "1\n00:00:00,500 --> 00:00:02,000\nWelcome back.\n\n2\n00:00:03,200 --> 00:00:05,700\n第二幕 · Scene two";
-  $("offset").value = "1.5";
+  $("drift").value = "0"; $("offset").value = "1.5";
   preview();
 }
-$("source").oninput = $("offset").oninput = invalidate;
+$("source").oninput = $("offset").oninput = $("drift").oninput = invalidate;
+$("opera").onclick = () => {
+  $("source").value = "1\n00:00:03,000 --> 00:00:05,000\n【旦·唱】一扇晴窗开。\n\n2\n01:00:03,000 --> 01:00:06,000\n【生·白】请再合一遍。";
+  $("offset").value = "0"; $("drift").value = "2"; preview();
+};
 $("file").onchange = async e => {
   const file = e.target.files[0];
   if (!file) return;

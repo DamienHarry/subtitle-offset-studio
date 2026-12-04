@@ -16,6 +16,14 @@ Supports UTF-8 SRT and WebVTT, multiline captions, cue identifiers, VTT position
 
 If you find an edge case, open an issue with a small, non-sensitive input, the expected output, and the browser you used. Fixes and accessibility improvements are welcome.
 
+## Correct a drifting recording
+
+Set the constant offset at time zero, then enter additional seconds per elapsed hour. If captions are two seconds early after one hour, enter `2`. Both cue boundaries use the same time scale. The rehearsal example uses two original Chinese lines so you can check the late cue while preserving singer labels.
+
+## 戏曲排练台
+
+[打开折子台](https://damienharry.github.io/subtitle-offset-studio/rehearsal/)。载入自己的本地音视频和 UTF-8 SRT 或 WebVTT。WebVTT 的 `<v 角色>` 声部标记也能识别；对唱可将多个角色逐行标在同一条字幕里。使用 `【旦·唱】`、`【生·白】` 等行首标签筛选角色，点击唱词从该句开始播放，勾选单句循环可反复练习。排练单导出保留原始时间码和换行。内置唱词为原创示例，媒体由使用者自行选择。
+
 ## License
 
 [MIT](./LICENSE).

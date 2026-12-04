@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>折子台 · 戏曲排练</title><link rel="stylesheet" href="rehearsal.css"></head>
+<body><main><header><a href="../">← 字幕校时</a><h1>折子台</h1><p>听一遍，唱一遍。按角色挑出一句唱词，用自己的录音或视频反复排练。</p></header>
+<div class="layout"><section><h2>排练素材</h2><label>本地录音或视频<input id="file" type="file" accept="audio/*,video/*"></label>
+<video id="media" controls preload="metadata" playsinline></video><p id="media-label">尚未选择媒体。可先查看示例唱词。</p>
+<label>SRT / WebVTT 字幕<input id="captions" type="file" accept=".srt,.vtt,application/x-subrip,text/vtt,text/plain"></label>
+<label for="script">唱词和时间码</label><textarea id="script" rows="7" spellcheck="false"></textarea>
+<div class="actions"><button id="apply">载入唱词</button><button id="sample" class="light">载入原创示例</button></div>
+<p class="help">用【角色·唱】或【角色·白】标出角色。支持 WebVTT 声部标签；同一句中的不同角色可按行标出。无标记的字幕归入“未分角色”。</p></section>
+<section><h2>角色排练单</h2><label>选择角色<select id="role"></select></label><div class="actions"><label class="check"><input type="checkbox" id="repeat">单句循环</label><button id="export" class="light">导出当前排练单</button></div>
+<p id="count"></p><ol id="cues"></ol></section></div><p id="status" role="status" aria-live="polite"></p></main>
+<script src="cues.js"></script><script src="player.js"></script></body></html>
