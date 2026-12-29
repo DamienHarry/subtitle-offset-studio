@@ -2,6 +2,8 @@
 
 Move an entire subtitle track earlier or later and preview the result before saving. 在本地批量平移 SRT 或 WebVTT 字幕，预览后导出。
 
+[Open the live app](https://damienharry.github.io/subtitle-offset-studio/) · [Two-point calibration](#fit-two-measured-times) · [Rehearsal desk](./rehearsal/)
+
 ## Try it
 
 Download [index.html](./index.html) and open it in a modern browser. The application runs entirely on your device, with no install, account, API key, or build step.
@@ -19,6 +21,23 @@ If you find an edge case, open an issue with a small, non-sensitive input, the e
 ## Correct a drifting recording
 
 Set the constant offset at time zero, then enter additional seconds per elapsed hour. If captions are two seconds early after one hour, enter `2`. Both cue boundaries use the same time scale. The rehearsal example uses two original Chinese lines so you can check the late cue while preserving singer labels.
+
+## Fit two measured times
+
+If a recording drifts, match the same two spoken moments near the beginning and end of the video. Expand **Fit two measured times**, enter timestamps or seconds with up to three decimal places, then choose **Use measurements and preview**.
+
+| Moment | Subtitle | Video |
+| --- | --- | --- |
+| Early | 00:00:10.000 | 00:00:09.500 |
+| Late | 01:00:10.000 | 01:00:11.500 |
+
+This example adds two seconds of delay per hour. The correction at time zero is about −0.505556 s. The tool computes one linear time scale and an intercept, then rounds each corrected boundary to milliseconds. It keeps retained cues at least one millisecond long. The fit assumes a single uninterrupted recording. For a cut or repeated scene, use [Cutline Conform](https://github.com/DamienHarry/cutline-conform).
+
+Use **Timing JSON** to review each cue's input and output milliseconds. Removed cues have a null output. The report omits filenames, text and cue identifiers. Timing patterns can still be recognizable. When all cues disappear, the subtitle download is disabled and the report remains available.
+
+UTF-8 file imports are limited to 6 MiB and 20,000 cues. Missing separators between timestamp blocks produce an error. The 48,000-character preview cap never truncates a saved track. Run `node --test timing.test.cjs` for parser tests and 500 generated calibration cases.
+
+**双点校准**　把前后两句唱词在字幕和视频中的时间各填一次，点击「应用并预览」。可用秒数或完整时间码。时间报告不含字幕内容。多段剪辑造成的跳变应分段处理，单个线性校准无法修复。
 
 ## 戏曲排练台
 
