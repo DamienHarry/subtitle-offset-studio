@@ -1,0 +1,150 @@
+<main id="desk" class="shell" hidden>
+  <div class="lead">
+    <div>
+      <h1 data-ui="title">Retiming after a cut</h1>
+      <p class="hint" data-ui="lead">Find missing time in two editions of the same captions. Test the cut on a translation.</p>
+    </div>
+    <div class="buttons">
+      <button id="flight" data-ui="demo">Balloon demo</button>
+      <button id="cutClear" data-ui="clear">Clear</button>
+    </div>
+  </div>
+  <section id="inputs">
+    <div class="line">
+      <div class="mode-choose">
+        <button id="infer" aria-pressed="true" data-ui="infer">Compare editions</button>
+        <button id="known" aria-pressed="false" data-ui="known">Use a keep list</button>
+      </div>
+      <span class="hint" data-ui="local">Local files · UTF-8 · 6 MiB each</span>
+    </div>
+    <div id="drops">
+      <button class="file" id="loadFull"><span class="stamp">A</span><span><b data-ui="full">Full captions</b><span id="nameFull"></span></span></button>
+      <input type="file" id="fileFull" aria-label="A" accept=".vtt,.srt" hidden>
+      <button class="file" id="loadEdit"><span class="stamp">B</span><span><b data-ui="short">Short edition</b><span id="nameEdit"></span></span></button>
+      <input type="file" id="fileEdit" aria-label="B" accept=".vtt,.srt" hidden>
+      <button class="file" id="loadTarget"><span class="stamp">C</span><span><b data-ui="third">Track to retime</b><span id="nameTarget"></span></span></button>
+      <input type="file" id="fileTarget" aria-label="C" accept=".vtt,.srt" hidden>
+      <button class="file" id="loadCSV" hidden><span class="stamp">D</span><span><b data-ui="csv">Keep list</b><span id="nameCSV"></span></span></button>
+      <input type="file" id="fileCSV" aria-label="CSV" accept=".csv" hidden>
+      <label id="unitsWrap" hidden><span data-ui="units">CSV units</span>
+        <select id="units">
+          <option value="ms" data-ui="ms">Cutline · milliseconds</option>
+          <option value="seconds" data-ui="seconds">LosslessCut · seconds</option>
+        </select>
+      </label>
+    </div>
+    <div class="line" id="fileNotes">
+      <span class="hint" id="rules" data-ui="rules">A and B need matching text and durations. Use SRT or WebVTT. Track C can be another language.</span>
+      <span class="hint" id="csvRules" hidden data-ui="csvRules">Rows are kept in file order. Check units and any skipped markers. For LosslessCut choose seconds, not frames.</span>
+      <button id="csvDemo" data-ui="csvDemo" hidden>Try seconds CSV</button>
+      <button id="endButton" aria-expanded="false" aria-controls="endOptions" data-ui="endButton">Set original duration</button>
+    </div>
+    <div id="endOptions" hidden>
+      <label><span data-ui="until">Original end in milliseconds</span>
+        <input type="number" id="endMs" min="1" step="1" inputmode="numeric" autocomplete="off" placeholder="31500">
+      </label>
+      <button id="useEnd" data-ui="apply">Apply</button>
+      <span class="hint" data-ui="endHint">Leave blank to stop at the last original or target cue. Include any silent tail when using a CSV for video.</span>
+    </div>
+    <p id="cutStatus" role="status" aria-live="polite"></p>
+  </section>
+  <div id="cutOutput" hidden>
+    <section id="diagram">
+      <div class="line">
+        <h2 id="resultTitle"></h2>
+        <span class="hint number" id="duration"></span>
+      </div>
+      <div id="graphic" hidden>
+        <div class="labels">
+          <span data-ui="original">Original</span>
+          <span data-ui="current">Edited</span>
+        </div>
+        <svg viewBox="0 0 1000 130" preserveAspectRatio="none" id="join" aria-hidden="true"></svg>
+        <div id="axis" class="number"></div>
+      </div>
+      <div id="clipSummary"></div>
+      <div id="adjust" hidden>
+        <div class="line">
+          <label for="cutWhich" id="chooseLabel" data-ui="cutWhich">Cut</label>
+          <select id="cutWhich"></select>
+          <span id="removeLength" class="number"></span>
+        </div>
+        <div class="tuner">
+          <div class="control">
+            <label for="cutStart" id="startLabel" data-ui="start">Cut starts at</label>
+            <output id="readout" class="number" for="cutStart"></output>
+            <input type="range" id="cutStart" step="1" aria-describedby="bounds">
+            <div class="line" id="bounds">
+              <button id="early"></button>
+              <button id="late"></button>
+            </div>
+          </div>
+          <div class="manual">
+            <label for="exact" data-ui="exact">Start in ms</label>
+            <input id="exact" type="number" step="1" inputmode="numeric" autocomplete="off">
+            <button id="setExact" data-ui="apply">Apply</button>
+          </div>
+        </div>
+        <p class="hint" id="joinNote"></p>
+        <details id="evidence">
+          <summary data-ui="evidence">Reference cues around the cut</summary>
+          <div id="anchorLines"></div>
+        </details>
+      </div>
+    </section>
+    <details id="listen">
+      <summary data-ui="preview">Check against a local copy of the edited video or audio</summary>
+      <p class="hint" data-ui="watchHint">Open the short edition. Jump to the join or to a retained cue, then use the player controls. Text stays in this tab.</p>
+      <div class="buttons">
+        <button id="attach" data-ui="attach">Open edited media</button>
+        <input type="file" accept="audio/*,video/*" id="mediaInput" aria-label="Media" hidden>
+        <button id="toJoin" data-ui="toJoin" disabled>Go to the join</button>
+        <button id="release" data-ui="release" disabled>Unload media</button>
+      </div>
+      <p id="watchStatus" class="hint" role="status"></p>
+      <div id="watchPanel" hidden>
+        <video id="movie" playsinline controls preload="metadata" aria-label="Local video" hidden></video>
+        <audio id="sound" controls preload="metadata" aria-label="Local audio" hidden></audio>
+        <div id="watchLine"><span id="watchTime" class="number"></span><p id="watchText"></p></div>
+      </div>
+    </details>
+    <section id="cueReview">
+      <div class="line">
+        <h2 id="affectedTitle"></h2>
+        <div class="mode-choose" id="filterSet">
+          <button id="atRisk" aria-pressed="true" data-ui="affected">Affected</button>
+          <button id="everyCue" aria-pressed="false" data-ui="every">All cues</button>
+        </div>
+      </div>
+      <p class="hint" id="diffExplanation" data-ui="explain">Check the two extremes and your current choice. Intermediate positions can split a line even if both extremes look the same.</p>
+      <div id="cueRows"></div>
+      <div class="line" id="cutPaging" hidden>
+        <button id="pageBack" data-ui="prev">Previous</button>
+        <span id="pageRange" class="number"></span>
+        <button id="pageForward" data-ui="next">Next</button>
+      </div>
+    </section>
+    <section id="cutExport">
+      <div class="line"><h2 data-ui="output">Export</h2><span id="countsLine" class="hint"></span></div>
+      <label id="confirmWrap"><input type="checkbox" id="agreed"><span data-ui="confirm">I checked the chosen cuts against the actual edit.</span></label>
+      <div class="buttons">
+        <button id="saveTrack" class="primary" data-ui="download">Save subtitles</button>
+        <button id="saveKeep">Cutline CSV</button>
+        <button id="saveSeconds">LosslessCut CSV</button>
+        <button id="saveMap" data-ui="audit">Timing map</button>
+        <button id="saveWindows" data-ui="windows">Cut windows</button>
+      </div>
+      <p class="hint" data-ui="privacy">A subtitle file includes dialogue. CSV and JSON omit text and names. Timing patterns can still identify a recording.</p>
+    </section>
+  </div>
+  <details>
+    <summary data-ui="limits">When can the cuts be inferred?</summary>
+    <p data-ui="limitsA">The two reference tracks must be chronological and non-overlapping, share the same first and last cues and start together. Keep at least two matching cues in each uninterrupted section. A cut may remove whole cues and silence.</p>
+    <p data-ui="limitsB">This model allows one continuous deletion per change in time offset. It cannot establish exact video frames. For retimed speech, clipped reference lines, inserted scenes or ambiguous repeats, supply a known keep list.</p>
+    <p data-ui="limitsC">WebVTT notes are omitted on export. Style, region, labels and cue settings are preserved. External timestamp maps and inline karaoke timing are unsupported.</p>
+  </details>
+  <footer class="line">
+    <span data-ui="noVideo">Only captions are edited. No video is uploaded or modified.</span>
+    <a href="https://github.com/DamienHarry/subtitle-offset-studio" rel="noreferrer" data-ui="source">Source and guide · MIT</a>
+  </footer>
+</main>

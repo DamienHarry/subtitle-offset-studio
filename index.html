@@ -3,8 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%20width%3D%2235%22%20height%3D%2235%22%20aria-hidden%3D%22true%22%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2210%22%20fill%3D%22%2310584e%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M9%2013h10m5%200h7M9%2020h5m5%200h12M9%2027h8m5%200h9%22%20stroke%3D%22%23e3faee%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="description" content="Adjust subtitle offset and drift locally using two measured timestamps. Export the corrected SRT or WebVTT and a text-free timing report.">
   <title>Subtitle Offset Studio</title>
   <style>
@@ -46,12 +48,228 @@
     .foot{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
     @media(max-width:550px){main{width:calc(100% - 1rem);margin:1rem auto}header{padding:.8rem 0}h1{font-size:2.1rem}
       details .grid{grid-template-columns:1fr}.grid{gap:.3rem}details{padding:.65rem}section{padding:12px}}
+:root{
+  --ink:#162d2d;--paper:#f4f6f2;--muted:#526866;--panel:#fff;--line:#d7dfdb;--edge:#79918b;
+  --accent:#12594e;--brand:#10594e;--wash:#e9f5ef;--active:#126957;--weak:#add8c9;
+  --warm:#91420d;--orange:#dc7640;--pale:#fff0dd;--danger:#aa3223;--track:#e0e9e2;
+  --mono:ui-monospace,"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  color-scheme:light;
+}
+@media(prefers-color-scheme:dark) {
+  :root{
+    --ink:#ecf7f1;--paper:#0e1c1b;--muted:#b2cbc3;--panel:#172827;--line:#365150;--edge:#708f85;
+    --accent:#92e1c6;--wash:#1e413b;--active:#7bceb6;--weak:#325853;
+    --warm:#ffba7c;--orange:#f5a160;--pale:#4c321e;--danger:#ffac99;--track:#2f4644;
+    color-scheme:dark;
+  }
+}
+[hidden]{display:none!important}
+button,textarea,input,select{color:var(--ink);background:var(--panel);border-color:var(--edge);min-width:0}
+button{font-size:14px;min-height:34px;line-height:1.4;padding:7px 13px;border-radius:8px}
+button:hover:not(:disabled),button:focus-visible{background:var(--wash);border-color:var(--accent)}
+button.primary{background:var(--brand);color:white;border-color:var(--brand)}
+button.primary:hover:not(:disabled),button.primary:focus-visible{background:#09483c;color:white}
+button:disabled{cursor:default;opacity:.54}
+section{background:var(--panel);box-shadow:0 2px 4px #172d2606;border-radius:15px}
+details{background:var(--wash)}
+#status.error{color:var(--danger)}
+.shell{width:min(1136px,100% - 54px);margin-inline:auto}
+.modes{background:var(--panel);border-bottom:1px solid var(--line)}
+.modes .shell,.modes .links,.studio-brand,.line,.buttons,.lead,.mode-choose{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap
+}
+.modes .shell{padding:14px 0;justify-content:space-between}
+.studio-brand{text-decoration:none;color:var(--ink);font-size:20px;letter-spacing:-.04em}
+.modes .links{gap:5px}
+.modes .links a,.jump-link a{padding:8px 13px;border-radius:8px;font-weight:620;font-size:14px;text-decoration:none}
+.modes a:hover,.jump-link a:hover{text-decoration:underline}
+.modes .links a[aria-current=page]{background:var(--wash)}
+#cutLang{margin-left:8px}
+.jump-link a{display:inline-block;background:var(--wash)}
+#desk{margin-block:28px 42px;font-size:15px}
+#desk *{min-width:0;overflow-wrap:anywhere}
+#desk h1{font-size:clamp(29px,4vw,45px);letter-spacing:-.038em;margin:0 0 6px}
+#desk h2{margin:0;line-height:1.28;font-size:20px;letter-spacing:-.025em}
+#desk h3{margin:0;font-size:16px}
+#desk p{margin:7px 0}
+#desk .hint,#desk footer{color:var(--muted);font-size:14px;line-height:1.55}
+#desk label{margin:0;font-size:14px;font-weight:610}
+#desk input:not([type=checkbox]),#desk select{font-size:14px;padding:8px;border-radius:7px}
+#desk select{min-height:37px}
+.line,.lead{justify-content:space-between}
+.lead{gap:12px;margin:0 0 15px}
+.lead>div:first-child{flex:1 1 460px}
+#desk section{margin:14px 0;padding:20px 23px}
+.mode-choose{background:var(--paper);border-radius:9px;gap:4px;padding:4px}
+.mode-choose button{color:var(--muted);background:transparent;padding:5px 13px;border-color:transparent}
+.mode-choose button[aria-pressed=true]{background:var(--panel);border-color:var(--edge);color:var(--accent);box-shadow:0 1px 3px #1227250a}
+#drops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 12px;align-items:center}
+#desk .file{display:flex;align-items:center;gap:13px;border:1px dashed var(--edge);border-radius:10px;
+  text-align:left;padding:12px 15px;background:var(--paper)}
+#desk .file:hover,#desk .file.over{background:var(--wash);border-color:var(--active)}
+#desk .file span span{display:block;color:var(--muted);font:13px/1.45 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+#desk .file .stamp{display:grid;place-items:center;flex:0 0 31px;height:31px;color:var(--accent);background:var(--wash);border-radius:9px;font:700 17px var(--mono)}
+#desk #loadTarget .stamp{color:var(--warm);background:var(--pale)}
+#fileNotes span{flex:1 1 400px}
+#fileNotes button{border-color:transparent;color:var(--accent);text-decoration:underline;padding:4px}
+#desk #endOptions{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;padding-top:10px}
+#endOptions span.hint{flex:1 1 300px}
+#desk #cutStatus:empty{display:none}
+#desk #cutStatus{font-size:14px;margin:11px 0 0;font-weight:610;color:var(--accent)}
+#desk #cutStatus.problem{color:var(--danger)}
+.number,#exact,#endMs,#cutStart,.stamp{font-family:var(--mono);font-variant-numeric:tabular-nums}
+#graphic{display:grid;grid-template-columns:78px minmax(0,1fr);gap:4px 13px;margin:18px 0 14px}
+#join{height:113px;width:100%;display:block}
+#join .bed{fill:var(--track)}
+#join .ribbon{fill:var(--weak);opacity:.64}
+#join .kept{fill:var(--active)}
+#join .removed{fill:var(--orange)}
+#join .tick{fill:var(--panel);opacity:.95}
+#join .focus{stroke:var(--warm);stroke-width:2;vector-effect:non-scaling-stroke;fill:none}
+.labels{display:flex;flex-direction:column;justify-content:space-between;line-height:27px;font-size:13px;font-weight:600;color:var(--muted)}
+#axis{display:flex;justify-content:space-between;grid-column:2;color:var(--muted);font-size:12px}
+#clipSummary{color:var(--muted);font-size:14px;margin:11px 0}
+#clipSummary:empty{display:none}
+#adjust{padding-top:15px;border-top:1px solid var(--line)}
+#adjust .line:first-child{justify-content:flex-start}
+#desk #cutWhich{max-width:240px;width:auto;flex:1}
+#removeLength{font-size:14px;color:var(--warm);font-weight:600;margin-left:auto}
+.tuner{display:grid;gap:30px;grid-template-columns:1fr 220px;align-items:center;margin:12px 0}
+.control,.manual{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px}
+#readout{font-weight:650;color:var(--warm)}
+#desk #cutStart{grid-column:1/-1;cursor:pointer;padding:0;accent-color:var(--warm);height:24px;margin:0}
+#bounds{grid-column:1/-1}
+#bounds button{font:600 13px/1.4 var(--mono);padding:5px 10px}
+#bounds button[aria-pressed=true]{background:var(--pale);color:var(--warm);border-color:var(--warm)}
+.manual{background:var(--paper);padding:15px;border-radius:10px}
+.manual label{grid-column:1/-1}
+#cueRows{margin-top:14px}
+.cue{display:grid;grid-template-columns:minmax(186px,1.15fr) repeat(3,minmax(0,1fr));gap:12px;
+  border-top:1px solid var(--line);padding:13px 0;align-items:stretch}
+.cue.direct{grid-template-columns:1fr 2fr}
+.cue>div{padding:9px 11px;border-radius:8px}
+.cue>div:first-child{padding-left:0}
+.cue .chosen{background:var(--wash)}
+.cue .chosen small{color:var(--accent)}
+.cue small,.cue code,.cue strong{display:block}
+.cue small{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:4px}
+.cue strong{font-size:15px;white-space:pre-wrap;font-weight:610}
+.cue code{font:13px/1.55 var(--mono);margin-top:3px}
+.cue .gone{color:var(--warm);font-size:14px;font-weight:560}
+.cue .more{font-size:12px;color:var(--muted)}
+#cutPaging{padding:10px 0 0}
+#desk #confirmWrap{margin:15px 0;display:flex;align-items:center;gap:10px;cursor:pointer}
+#agreed{width:18px;height:18px;flex-shrink:0;accent-color:var(--active)}
+#cutExport .buttons{margin:14px 0 10px}
+#desk footer{margin-top:16px}
+@media(max-width:950px){
+  .shell{width:calc(100% - 36px)}
+  #desk section{padding:16px}
+  .cue{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cue>div:first-child{grid-column:1/-1;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:0}
+  .cue>div{padding:8px}
+  .cue.direct{grid-template-columns:100%}
+  .tuner{gap:16px;grid-template-columns:minmax(0,1fr) 197px}
+  #desk h2{font-size:18px}
+}
+@media(max-width:745px){
+  .shell{width:calc(100% - 26px)}
+  .modes .shell{padding:11px 0}
+  .modes .links{width:100%;justify-content:space-between;gap:2px}
+  .modes .links a,#cutLang{font-size:13px;padding:8px 9px}
+  #cutLang{margin:0}
+  #desk{margin:18px auto 24px}
+  #desk section{padding:15px;margin:12px 0}
+  #desk .hint,#desk footer{font-size:13px}
+  .lead{gap:6px}
+  #desk .file{padding:9px;gap:7px}
+  #drops{gap:7px}
+  #desk .file .stamp{font-size:14px;height:25px;flex-basis:25px}
+  .tuner{grid-template-columns:100%;gap:9px}
+  .manual{grid-template-columns:1fr 1fr auto;padding:8px 11px}
+  .manual label{grid-column:auto}
+  #removeLength{margin-left:0;font-size:12px}
+  .mode-choose{gap:2px}
+  .mode-choose button{flex:auto;font-size:13px;padding:5px 9px}
+  .cue code{font-size:12px}
+  .cue>div{padding:6px}
+}
+@media(max-width:580px){
+  #desk section{border-radius:11px;padding:13px}
+  #desk h1{font-size:29px}
+  #desk h2{font-size:17px}
+  .studio-brand{font-size:18px}
+  #drops{grid-template-columns:100%;margin:8px 0}
+  #desk .file{padding:7px 10px}
+  #desk .file>span:last-child{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  #desk .file b{flex-shrink:0;max-width:52%;font-size:13px}
+  #desk .file span span{font-size:11px;margin:0}
+  #desk .hint,#desk footer{font-size:12px}
+  #graphic{grid-template-columns:49px 1fr;gap:3px 8px;margin-top:11px}
+  #join{height:87px}
+  .labels{font-size:11px;line-height:20px}
+  #axis{font-size:10px}
+  #desk .mode-choose{width:100%}
+  #desk .line{gap:6px}
+  #desk #cutWhich{font-size:13px}
+  #desk #bounds button{font-size:12px;padding:5px 6px}
+  .cue,.cue.direct{grid-template-columns:100%;gap:1px;padding:10px 0}
+  .cue>div{display:flex;gap:4px 8px;align-items:baseline;flex-wrap:wrap;padding:5px 7px}
+  .cue>div:first-child{margin-bottom:4px;gap:3px 8px}
+  .cue>div:first-child code{width:100%;margin:0;color:var(--muted)}
+  .cue small{margin:0;font-size:12px;min-width:51px!important}
+  .cue code{font-size:12px;margin:0}
+  #cutExport .buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #desk button{font-size:13px;padding:7px 9px}
+  #desk #confirmWrap,#desk label{font-size:13px}
+}
+
+#desk #joinNote.problem,#desk #watchStatus.problem{color:var(--danger)}
+#desk details{margin:14px 0;padding:13px 17px;border-radius:11px}
+#desk #evidence{background:var(--paper);font-size:14px;margin-bottom:0}
+#anchorLines{margin-top:11px}
+#anchorLines>div{display:grid;grid-template-columns:38px 1fr 2fr;gap:9px;padding:8px 0;border-top:1px solid var(--line)}
+#anchorLines code{font-size:13px}
+#anchorLines span,#watchText{white-space:pre-wrap}
+#listen .buttons{margin:9px 0}
+#watchPanel{margin-top:14px;background:#0a1615;padding:12px;border-radius:10px}
+#watchPanel video,#watchPanel audio{display:block;width:100%;max-height:46vh}
+#watchLine{display:flex;align-items:baseline;gap:15px;margin:7px 3px 0;flex-wrap:wrap}
+#watchTime{color:#90ddbf;font-size:13px}
+#watchText{font-size:18px;color:#fff}
+#desk .seek{padding:5px 9px;min-height:30px;margin-top:6px;font-size:13px}
+@media(max-width:600px) {
+  #desk details{padding:11px 12px;font-size:14px}
+  #anchorLines>div{grid-template-columns:32px 1fr}
+  #anchorLines span{grid-column:1/-1}
+  #watchLine{gap:1px}
+  #watchText{font-size:16px}
+  #desk .seek{margin:0}
+}
+
   </style>
 </head>
 <body>
-<main>
+<nav class="modes" aria-label="Subtitle Offset Studio">
+  <div class="shell">
+    <a class="studio-brand" href="#offsets" aria-label="Subtitle Offset Studio">
+      <svg viewBox="0 0 40 40" width="35" height="35" aria-hidden="true">
+        <rect width="40" height="40" rx="10" fill="#10584e"/>
+        <path d="M9 13h10m5 0h7M9 20h5m5 0h12M9 27h8m5 0h9" stroke="#e3faee" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <strong>Subtitle Offset Studio</strong>
+    </a>
+    <div class="links">
+      <a id="openShift" href="#offsets" aria-current="page" data-ui="shift">Offset &amp; drift</a>
+      <a id="openCuts" href="#cuts" data-ui="cut">After a cut</a>
+      <button id="cutLang" lang="zh-CN">中文</button>
+    </div>
+  </div>
+</nav>
+<main id="studio">
 <header><h1>Subtitle Offset Studio</h1><p>Move an entire subtitle track earlier or later and preview the result before saving.</p><p lang="zh-CN">在本地批量平移 SRT 或 WebVTT 字幕，预览后导出。</p></header>
 <p><a href="https://damienharry.github.io/subtitle-offset-studio/rehearsal/" rel="noreferrer">戏曲排练台 · 按角色找唱词、单句循环（在线打开）</a></p>
+<div class="jump-link"><a href="#cuts" data-ui="jump">Does only the second half drift? Compare two editions →</a></div>
 <section>
 <label for="file">Open subtitles · 打开字幕</label><input id="file" type="file" accept=".srt,.vtt,text/plain,text/vtt">
 <label for="source">Source text · 字幕原文</label><textarea id="source" spellcheck="false" autocomplete="off"></textarea>
@@ -73,6 +291,157 @@
 <section><h2>Output · 输出</h2><pre id="out" tabindex="0"></pre></section>
 <footer>Runs locally in your browser · <a href="https://github.com/DamienHarry/subtitle-offset-studio">Source and usage</a> · MIT</footer>
 </main>
+<main id="desk" class="shell" hidden>
+  <div class="lead">
+    <div>
+      <h1 data-ui="title">Retiming after a cut</h1>
+      <p class="hint" data-ui="lead">Find missing time in two editions of the same captions. Test the cut on a translation.</p>
+    </div>
+    <div class="buttons">
+      <button id="flight" data-ui="demo">Balloon demo</button>
+      <button id="cutClear" data-ui="clear">Clear</button>
+    </div>
+  </div>
+  <section id="inputs">
+    <div class="line">
+      <div class="mode-choose">
+        <button id="infer" aria-pressed="true" data-ui="infer">Compare editions</button>
+        <button id="known" aria-pressed="false" data-ui="known">Use a keep list</button>
+      </div>
+      <span class="hint" data-ui="local">Local files · UTF-8 · 6 MiB each</span>
+    </div>
+    <div id="drops">
+      <button class="file" id="loadFull"><span class="stamp">A</span><span><b data-ui="full">Full captions</b><span id="nameFull"></span></span></button>
+      <input type="file" id="fileFull" aria-label="A" accept=".vtt,.srt" hidden>
+      <button class="file" id="loadEdit"><span class="stamp">B</span><span><b data-ui="short">Short edition</b><span id="nameEdit"></span></span></button>
+      <input type="file" id="fileEdit" aria-label="B" accept=".vtt,.srt" hidden>
+      <button class="file" id="loadTarget"><span class="stamp">C</span><span><b data-ui="third">Track to retime</b><span id="nameTarget"></span></span></button>
+      <input type="file" id="fileTarget" aria-label="C" accept=".vtt,.srt" hidden>
+      <button class="file" id="loadCSV" hidden><span class="stamp">D</span><span><b data-ui="csv">Keep list</b><span id="nameCSV"></span></span></button>
+      <input type="file" id="fileCSV" aria-label="CSV" accept=".csv" hidden>
+      <label id="unitsWrap" hidden><span data-ui="units">CSV units</span>
+        <select id="units">
+          <option value="ms" data-ui="ms">Cutline · milliseconds</option>
+          <option value="seconds" data-ui="seconds">LosslessCut · seconds</option>
+        </select>
+      </label>
+    </div>
+    <div class="line" id="fileNotes">
+      <span class="hint" id="rules" data-ui="rules">A and B need matching text and durations. Use SRT or WebVTT. Track C can be another language.</span>
+      <span class="hint" id="csvRules" hidden data-ui="csvRules">Rows are kept in file order. Check units and any skipped markers. For LosslessCut choose seconds, not frames.</span>
+      <button id="csvDemo" data-ui="csvDemo" hidden>Try seconds CSV</button>
+      <button id="endButton" aria-expanded="false" aria-controls="endOptions" data-ui="endButton">Set original duration</button>
+    </div>
+    <div id="endOptions" hidden>
+      <label><span data-ui="until">Original end in milliseconds</span>
+        <input type="number" id="endMs" min="1" step="1" inputmode="numeric" autocomplete="off" placeholder="31500">
+      </label>
+      <button id="useEnd" data-ui="apply">Apply</button>
+      <span class="hint" data-ui="endHint">Leave blank to stop at the last original or target cue. Include any silent tail when using a CSV for video.</span>
+    </div>
+    <p id="cutStatus" role="status" aria-live="polite"></p>
+  </section>
+  <div id="cutOutput" hidden>
+    <section id="diagram">
+      <div class="line">
+        <h2 id="resultTitle"></h2>
+        <span class="hint number" id="duration"></span>
+      </div>
+      <div id="graphic" hidden>
+        <div class="labels">
+          <span data-ui="original">Original</span>
+          <span data-ui="current">Edited</span>
+        </div>
+        <svg viewBox="0 0 1000 130" preserveAspectRatio="none" id="join" aria-hidden="true"></svg>
+        <div id="axis" class="number"></div>
+      </div>
+      <div id="clipSummary"></div>
+      <div id="adjust" hidden>
+        <div class="line">
+          <label for="cutWhich" id="chooseLabel" data-ui="cutWhich">Cut</label>
+          <select id="cutWhich"></select>
+          <span id="removeLength" class="number"></span>
+        </div>
+        <div class="tuner">
+          <div class="control">
+            <label for="cutStart" id="startLabel" data-ui="start">Cut starts at</label>
+            <output id="readout" class="number" for="cutStart"></output>
+            <input type="range" id="cutStart" step="1" aria-describedby="bounds">
+            <div class="line" id="bounds">
+              <button id="early"></button>
+              <button id="late"></button>
+            </div>
+          </div>
+          <div class="manual">
+            <label for="exact" data-ui="exact">Start in ms</label>
+            <input id="exact" type="number" step="1" inputmode="numeric" autocomplete="off">
+            <button id="setExact" data-ui="apply">Apply</button>
+          </div>
+        </div>
+        <p class="hint" id="joinNote"></p>
+        <details id="evidence">
+          <summary data-ui="evidence">Reference cues around the cut</summary>
+          <div id="anchorLines"></div>
+        </details>
+      </div>
+    </section>
+    <details id="listen">
+      <summary data-ui="preview">Check against a local copy of the edited video or audio</summary>
+      <p class="hint" data-ui="watchHint">Open the short edition. Jump to the join or to a retained cue, then use the player controls. Text stays in this tab.</p>
+      <div class="buttons">
+        <button id="attach" data-ui="attach">Open edited media</button>
+        <input type="file" accept="audio/*,video/*" id="mediaInput" aria-label="Media" hidden>
+        <button id="toJoin" data-ui="toJoin" disabled>Go to the join</button>
+        <button id="release" data-ui="release" disabled>Unload media</button>
+      </div>
+      <p id="watchStatus" class="hint" role="status"></p>
+      <div id="watchPanel" hidden>
+        <video id="movie" playsinline controls preload="metadata" aria-label="Local video" hidden></video>
+        <audio id="sound" controls preload="metadata" aria-label="Local audio" hidden></audio>
+        <div id="watchLine"><span id="watchTime" class="number"></span><p id="watchText"></p></div>
+      </div>
+    </details>
+    <section id="cueReview">
+      <div class="line">
+        <h2 id="affectedTitle"></h2>
+        <div class="mode-choose" id="filterSet">
+          <button id="atRisk" aria-pressed="true" data-ui="affected">Affected</button>
+          <button id="everyCue" aria-pressed="false" data-ui="every">All cues</button>
+        </div>
+      </div>
+      <p class="hint" id="diffExplanation" data-ui="explain">Check the two extremes and your current choice. Intermediate positions can split a line even if both extremes look the same.</p>
+      <div id="cueRows"></div>
+      <div class="line" id="cutPaging" hidden>
+        <button id="pageBack" data-ui="prev">Previous</button>
+        <span id="pageRange" class="number"></span>
+        <button id="pageForward" data-ui="next">Next</button>
+      </div>
+    </section>
+    <section id="cutExport">
+      <div class="line"><h2 data-ui="output">Export</h2><span id="countsLine" class="hint"></span></div>
+      <label id="confirmWrap"><input type="checkbox" id="agreed"><span data-ui="confirm">I checked the chosen cuts against the actual edit.</span></label>
+      <div class="buttons">
+        <button id="saveTrack" class="primary" data-ui="download">Save subtitles</button>
+        <button id="saveKeep">Cutline CSV</button>
+        <button id="saveSeconds">LosslessCut CSV</button>
+        <button id="saveMap" data-ui="audit">Timing map</button>
+        <button id="saveWindows" data-ui="windows">Cut windows</button>
+      </div>
+      <p class="hint" data-ui="privacy">A subtitle file includes dialogue. CSV and JSON omit text and names. Timing patterns can still identify a recording.</p>
+    </section>
+  </div>
+  <details>
+    <summary data-ui="limits">When can the cuts be inferred?</summary>
+    <p data-ui="limitsA">The two reference tracks must be chronological and non-overlapping, share the same first and last cues and start together. Keep at least two matching cues in each uninterrupted section. A cut may remove whole cues and silence.</p>
+    <p data-ui="limitsB">This model allows one continuous deletion per change in time offset. It cannot establish exact video frames. For retimed speech, clipped reference lines, inserted scenes or ambiguous repeats, supply a known keep list.</p>
+    <p data-ui="limitsC">WebVTT notes are omitted on export. Style, region, labels and cue settings are preserved. External timestamp maps and inline karaoke timing are unsupported.</p>
+  </details>
+  <footer class="line">
+    <span data-ui="noVideo">Only captions are edited. No video is uploaded or modified.</span>
+    <a href="https://github.com/DamienHarry/subtitle-offset-studio" rel="noreferrer" data-ui="source">Source and guide · MIT</a>
+  </footer>
+</main>
+
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -242,6 +611,956 @@ $("apply").onclick = preview;
 $("demo").onclick = sample;
 $("save").onclick = () => { if (result) downloadText("shifted." + result.ext, result.text); };
 sample();
+</script>
+<script>
+"use strict";
+// Millisecond precision throughout. All intervals are half-open [start, end).
+const Cuts = (() => {
+  const MAX = 6 * 1024 * 1024, LAST = 35999999999;
+  const LIMIT = 20000, MAX_EDITS = 10000, MAX_ROWS = 100000;
+  function stop(code, en, zh) {
+    const error = new Error(en);
+    error.code = code;
+    error.zh = zh;
+    throw error;
+  }
+  function invalidCue(n) {
+    stop("cue", "Check caption " + n + ". Use SRT or plain WebVTT with blank lines between cues.",
+      "请检查第 " + n + " 条字幕。使用 SRT 或普通 WebVTT，每条之间留一行空白。");
+  }
+  function check(text) {
+    if (typeof text !== "string" || text.length > MAX || text.includes("\0"))
+      stop("size","Use UTF-8 files up to 6 MiB.","请使用不超过 6 MiB 的 UTF-8 文件。");
+    return text.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n");
+  }
+  function time(s, vtt, n) {
+    const m = (vtt ? /^(?:(\d{2,4}):)?([0-5]\d):([0-5]\d)\.(\d{3})$/ :
+      /^(\d{2,4}):([0-5]\d):([0-5]\d),(\d{3})$/).exec(s);
+    if (!m) invalidCue(n);
+    return ((Number(m[1]||0)*60 + Number(m[2]))*60 + Number(m[3]))*1000 + Number(m[4]);
+  }
+  function msStamp(ms, vtt = true) {
+    const pad = n => String(n).padStart(2,"0");
+    return pad(Math.floor(ms/3600000))+":"+pad(Math.floor(ms/60000)%60)+":"+pad(Math.floor(ms/1000)%60)+
+      (vtt?".":",")+String(ms%1000).padStart(3,"0");
+  }
+  function track(raw) {
+    const rawText = check(raw);
+    let first=0,last=rawText.length;
+    while (rawText[first]==="\n") first++;
+    while (last>first && rawText[last-1]==="\n") last--;
+    const source=rawText.slice(first,last);
+    const blocks = source.split(/\n(?:[ \t]*\n)+/);
+    const vtt = /^WEBVTT(?:[ \t\n]|$)/.test(blocks[0]);
+    const preamble = [], cues = [];
+    if (vtt) {
+      const header = blocks.shift();
+      if (header.includes("-->") || /(?:^|\n)\s*X-TIMESTAMP-MAP/i.test(header)) {
+        stop("header","Use standalone WebVTT with no timestamp map and a blank line after the header.",
+          "请使用独立 WebVTT，头部后留空行，不含外部时间映射。");
+      }
+      preamble.push(header);
+    }
+    for (const block of blocks) {
+      if (!block.trim()) continue;
+      if (vtt && /^(?:STYLE|REGION)(?:\n|$)/.test(block) && !cues.length && !block.includes("-->")) {
+        preamble.push(block); continue;
+      }
+      if (vtt && /^NOTE(?:[ \t\n]|$)/.test(block) && !block.includes("-->")) continue;
+      const n = cues.length+1;
+      if (n>LIMIT) stop("limit","Use at most 20,000 cues per track.","每条轨道最多 20,000 条字幕。");
+      const lines = block.split("\n");
+      const hasId = !lines[0].includes("-->");
+      if (!vtt && hasId && !/^\d+$/.test(lines[0].trim())) invalidCue(n);
+      const label = vtt && hasId ? lines[0] : "";
+      const line = lines[hasId ? 1 : 0] || "";
+      const match = /^(\S+)[\t ]+-->[\t ]+(\S+)([\t ].*)?$/.exec(line.trim());
+      if (!match || (match[3]||"").includes("-->")) invalidCue(n);
+      const body = lines.slice(hasId ? 2 : 1).join("\n");
+      if (!body.trim() || /(?:^|\n)[ \t]*(?:\d+:)?\d\d:\d\d[.,]\d{3}[ \t]*-->/.test(body)) invalidCue(n);
+      if (vtt && /<\d{2}[:\d.,]+>/.test(body))
+        stop("karaoke","Inline WebVTT timestamps cannot be retimed here.","暂不支持带行内时间戳的 WebVTT。");
+      const start = time(match[1],vtt,n), end = time(match[2],vtt,n);
+      if (start >= end) invalidCue(n);
+      cues.push({start,end,body,label,suffix:match[3]||""});
+    }
+    if (!cues.length) stop("empty","No captions found.","没有找到字幕。");
+    return {vtt, preamble, cues};
+  }
+
+  function csvError(n) {
+    stop("csv","Check CSV record " + n + " and the selected units.","请核对 CSV 第 " + n + " 条记录及时间单位。");
+  }
+  // Numeric columns only affect the edit list. Quoted names and tags can
+  // include commas and line breaks. They are neither used nor exported.
+  function* records(text) {
+    let row=[], word="", state=0, n=1;
+    for (let i=0; i<=text.length; i++) {
+      const c=i===text.length ? "\n" : text[i];
+      if (state===1) {
+        if (c!=='"') word+=c;
+        else if (text[i+1]==='"') { word+='"'; i++; }
+        else state=2;
+      } else if (c==="," || c==="\n") {
+        row.push(word); word=""; state=0;
+        if (row.length>256) csvError(n);
+        if (c==="\n") {
+          if (row.length>1 || row[0].trim()!=="") yield row;
+          row=[]; n++;
+        }
+      } else if (c==='"' && !word && !state) state=1;
+      else if (c==='"' || state===2) csvError(n);
+      else word+=c;
+    }
+    if (state===1) csvError(n);
+  }
+  function seconds(raw,n) {
+    const match=/^(\d{1,8})(?:\.(\d{1,15}))?$/.exec(raw);
+    if (!match) csvError(n);
+    const fraction=(match[2]||"").padEnd(4,"0");
+    return Number(match[1])*1000+Number(fraction.slice(0,3))+(fraction[3]>="5"?1:0);
+  }
+  function edits(raw,format="ms") {
+    if (!["ms","seconds"].includes(format)) csvError(1);
+    const items=[];
+    let n=0, markers=0, columns=null, a=0, b=1, secondsHeader=false;
+    for (const row of records(check(raw))) {
+      if (++n>MAX_EDITS+1) csvError(n);
+      if (n===1) {
+        const names=row.map(x=>x.trim());
+        columns=row.length;
+        if (format==="ms") {
+          a=names.indexOf("in_ms"); b=names.indexOf("out_ms");
+          if (a<0 || b<0 || names.includes("") || new Set(names).size!==names.length)
+            stop("units","Use a header with in_ms,out_ms or choose seconds for LosslessCut CSV.",
+              "毫秒表头须含 in_ms,out_ms。LosslessCut 的秒数 CSV 请切换格式。");
+          continue;
+        }
+        if (names[0]==="Start" && names[1]==="End") { secondsHeader=true;continue; }
+      }
+      if (row.length!==columns || row.length<2) csvError(n);
+      const from=row[a].trim(), to=row[b].trim();
+      let start,end;
+      if (format==="ms") {
+        if (!/^\d{1,11}$/.test(from)||!/^\d{1,11}$/.test(to)) csvError(n);
+        start=Number(from);end=Number(to);
+      } else {
+        start=seconds(from||"0",n);
+        if (start>LAST) csvError(n);
+        // Some LosslessCut versions stringify the absent end of a marker.
+        if (to==="" || (secondsHeader && to==="undefined")) { markers++;continue; }
+        end=seconds(to,n);
+      }
+      if (start>=end || end>LAST || items.length>=MAX_EDITS) csvError(n);
+      items.push([start,end]);
+    }
+    if (!items.length) stop("emptyCSV","No complete ranges to keep.","没有可保留的完整区间。");
+    return {items,markers};
+  }
+  function csv(items) {
+    return "in_ms,out_ms\n"+items.map(r=>r.join(",")+"\n").join("");
+  }
+  function secondsCsv(items) {
+    const fmt=v=>Math.floor(v/1000)+"."+String(v%1000).padStart(3,"0");
+    return "Start,End,Name\n"+items.map(([a,b])=>fmt(a)+","+fmt(b)+",\n").join("");
+  }
+
+  // End events precede starts at the same millisecond. An overlap is emitted
+  // once, at the later start. Reordered and repeated CSV segments remain distinct.
+  function overlaps(cues,segments,hit) {
+    const events=[], active=[new Set(),new Set()];
+    function add(side,index,a,b) {
+      events.push([a,1,side,index],[b,0,side,index]);
+    }
+    cues.forEach((r,i)=>add(0,i,r.start,r.end));
+    segments.forEach(([a,b],i)=>add(1,i,a,b));
+    events.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    let count=0;
+    for (const [,start,side,index] of events) {
+      if (!start) {active[side].delete(index);continue;}
+      for (const other of active[1-side]) {
+        if (++count>MAX_ROWS) stop("pairs","Over 100,000 overlaps. Use a shorter selection.",
+          "交叠超过 100,000 次，请缩短所选范围。");
+        if (side) hit(other,index);
+        else hit(index,other);
+      }
+      active[side].add(index);
+    }
+  }
+
+  function conform(source,items,includeText=true) {
+    if (!Array.isArray(items) || !items.length || items.length>MAX_EDITS)
+      stop("segments","Use 1–10,000 keep ranges.","请使用 1 至 10,000 个保留区间。");
+    let length=0;
+    for (const pair of items) {
+      if (!Array.isArray(pair) || pair.length!==2 || !pair.every(Number.isSafeInteger) ||
+          pair[0]<0 || pair[1]>LAST || pair[0]>=pair[1]) csvError(1);
+      length+=pair[1]-pair[0];
+      if (length>LAST) stop("length","Total duration exceeds 10,000 hours.","总时长超过 10,000 小时。");
+    }
+    const {cues,vtt,preamble}=source;
+    const parts=items.map(()=>[]), seen=new Set(), bytes=new Map(), encoder=new TextEncoder();
+    let used=0;
+    overlaps(cues,items,(i,j)=>{
+      const c=cues[i], [start,end]=items[j];
+      if (!bytes.has(i)) bytes.set(i,encoder.encode(c.label+c.body+c.suffix).length);
+      used+=bytes.get(i);
+      if (used>32*1024*1024) stop("bytes","Retained text exceeds 32 MiB.","保留的字幕内容超过 32 MiB。");
+      parts[j].push([Math.max(start,c.start),Math.min(end,c.end),i]);
+    });
+    const rows=[], text=preamble.slice();
+    let cursor=0, clipped=0;
+    for (let j=0;j<items.length;j++) {
+      const [start,end]=items[j];
+      parts[j].sort((x,y)=>x[0]-y[0]||x[1]-y[1]||x[2]-y[2]);
+      for (const [a,b,i] of parts[j]) {
+        const c=cues[i], first=a-start+cursor,last=b-start+cursor;
+        const trimmed=a!==c.start || b!==c.end;
+        if (trimmed) clipped++;
+        seen.add(i);
+        rows.push({output_cue:rows.length+1,source_cue:i+1,edit:j+1,
+          before:[c.start,c.end],retained:[a,b],after:[first,last],clipped:trimmed});
+        if (!includeText) continue;
+        const prefix=vtt ? (c.label ? c.label+"\n" : "") : String(rows.length)+"\n";
+        text.push(prefix+msStamp(first,vtt)+" --> "+msStamp(last,vtt)+c.suffix+"\n"+c.body);
+      }
+      cursor+=end-start;
+    }
+    return {text:includeText ? text.join("\n\n")+(text.length?"\n":"") : null,ext:vtt?"vtt":"srt",
+      audit:{format:"cutline-conform/1",unit:"ms",duration:cursor,edits:items.length,
+        input_cues:cues.length,output_cues:rows.length,unseen_cues:cues.length-seen.size,
+        clipped_outputs:clipped,rows}};
+  }
+
+  function key(c) {
+    return (c.end-c.start)+":"+c.body.normalize("NFC").trim().replace(/\s+/gu," ");
+  }
+
+  function validateReference(cues) {
+    for (let i=1;i<cues.length;i++) if (cues[i].start<cues[i-1].end)
+      stop("order","Use two chronological, non-overlapping reference tracks. The third track may overlap.",
+        "请使用按时间排列且互不交叠的两条参考轨道。第三条轨道可以交叠。");
+  }
+  function noPlan() {
+    stop("unmatched","Cannot explain these files with whole-cue deletions and silence alone. Check for edits to text, durations or playback speed.",
+      "无法仅用整句和空白时间的删减解释这两份文件。请检查文字、时长、语速或是否有截断的字幕。");
+  }
+  function tooMany() {
+    stop("complex","Too many repeated matches. Split the reference tracks or use a known keep list.",
+      "重复匹配过多。请分段比对参考字幕，或改用已知的保留区间。");
+  }
+
+  // At a change in lag, the original loses [t, t+D). Do not touch
+  // either retained caption and cover every skipped cue completely.
+  function windowOf(old,p,q) {
+    if (q.index<=p.index || q.lag<p.lag) return null;
+    const duration=q.lag-p.lag;
+    if (!duration) return q.index===p.index+1 ? {duration:0} : null;
+    const skipped=q.index-p.index-1;
+    let low=old[p.index].end, high=old[q.index].start-duration;
+    if (skipped) {
+      low=Math.max(low,old[q.index-1].end-duration);
+      high=Math.min(high,old[p.index+1].start);
+    }
+    if (low>high) return null;
+    return {low,high,duration,skipped,from:p.index+1,to:q.index+1};
+  }
+
+  function lower(list,index) {
+    let left=0,right=list.length;
+    while(left<right){
+      const m=(left+right)>>>1;
+      if (list[m]<index) left=m+1; else right=m;
+    }
+    return left;
+  }
+
+  // Dynamic programming over possible matches. At each node, all prefixes
+  // have the same index and lag, so no later decision can distinguish them.
+  // Count up to two. Never silently break a tie between correspondences.
+  function align(old,short) {
+    validateReference(old);validateReference(short);
+    const n=old.length,m=short.length;
+    if (m<4 || n<m) stop("few","Use at least four shared reference cues, with the longer edition first.",
+      "参考字幕至少要有 4 条共同字幕，请先放入完整版。");
+    const last=old[n-1].start-short[m-1].start;
+    if (old[0].start!==short[0].start || key(old[0])!==key(short[0]) || last<0 ||
+        key(old[n-1])!==key(short[m-1])) {
+      stop("edges","Keep the same first and last captions. The first must start at the same time.",
+        "两份参考字幕须保留相同的首尾字幕，第一条的开始时间也须一致。");
+    }
+    const byKey=new Map();
+    for (let i=0;i<n;i++) {
+      const id=key(old[i]);
+      if (!byKey.has(id)) byKey.set(id,[]);
+      byKey.get(id).push(i);
+    }
+    let layer=[{index:0,lag:0,count:1}], touched=0, checks=0;
+    for (let j=1;j<m;j++) {
+      const slots=j===m-1 ? [n-1] : byKey.get(key(short[j])) || [];
+      const next=[];
+      for (let k=lower(slots,j);k<slots.length && slots[k]<=n-m+j;k++) {
+        if (++touched>250000) tooMany();
+        const index=slots[k], lag=old[index].start-short[j].start;
+        if (lag<0) continue;
+        if (lag>last) break;
+        const node={index,lag,count:0,previous:null};
+        for (const prev of layer) {
+          if (++checks>2000000) tooMany();
+          if (prev.index>=index || prev.lag>lag) break;
+          if (!windowOf(old,prev,node)) continue;
+          node.previous=prev;
+          node.count=Math.min(2,node.count+prev.count);
+          if (node.count===2) break;
+        }
+        if (node.count) next.push(node);
+      }
+      if (!next.length) noPlan();
+      layer=next;
+    }
+    if (layer[0].count>1) stop("ambiguous","Repeated captions allow more than one correspondence. Use the edit list instead.",
+      "重复台词在多处都能匹配，不能确定保留了哪一句。请使用实际的剪辑区间。");
+    const matches=[];
+    for (let node=layer[0];node;node=node.previous) matches.push(node);
+    matches.reverse();
+    let start=0;
+    const windows=[];
+    for (let j=1;j<=m;j++) {
+      if (j<m && matches[j].lag===matches[j-1].lag) continue;
+      if (j-start<2) stop("support","Each continuous section needs at least two unchanged reference captions.",
+        "一次删减前后，每个连续片段至少要有两条未改动的参考字幕。");
+      if (j<m) windows.push({...windowOf(old,matches[j-1],matches[j]),afterReference:j});
+      start=j;
+    }
+    return {windows,removed:last,shared:m,skipped:n-m};
+  }
+
+  function analyze(full,edited,target,until) {
+    const ref=align(full.cues,edited.cues);
+    const minEnd=target.cues.reduce((end,c)=>Math.max(end,c.end),full.cues.at(-1).end);
+    const end=until??minEnd;
+    if (!Number.isSafeInteger(end) || end<minEnd || end>LAST)
+      stop("end","The original end time must include every original and target caption.",
+        "原版截止时间必须涵盖所有原版和待处理的字幕。");
+    const bands=[], owners=[], hits=ref.windows.map(()=>new Set());
+    ref.windows.forEach(({low,high,duration},j)=>{
+      if (low===high) return;
+      // A surviving portion can change only while an edge passes through
+      // the inside of a cue. The interval swept by each edge is exact.
+      if (duration<=high-low) {
+        bands.push([low,high+duration]);owners.push(j);
+      } else {
+        bands.push([low,high],[low+duration,high+duration]);owners.push(j,j);
+      }
+    });
+    const inputs=new Set();
+    overlaps(target.cues,bands,(i,j)=>{
+      const cut=owners[j], w=ref.windows[cut], cue=target.cues[i];
+      // With exactly two adjacent choices, a perfectly spanning cue can
+      // exchange a one-tick tail for a one-tick head at the same time.
+      // Wider windows have interior choices which split it in two.
+      if (w.high===w.low+1 && cue.start===w.low && cue.end===w.high+w.duration) return;
+      hits[cut].add(i+1);
+      inputs.add(i+1);
+    });
+    const sort=(s)=>[...s].sort((x,y)=>x-y);
+    const windows=ref.windows.map((w,i)=>({...w,affected:sort(hits[i])}));
+    return {format:"subtitle-cuts/1",unit:"ms",original:full.cues.length,edited:edited.cues.length,
+      target:target.cues.length,removed:ref.removed,skipped:ref.skipped,end,duration:end-ref.removed,
+      affected:sort(inputs),windows};
+  }
+
+  function choose(report,pick) {
+    const {windows,end}=report;
+    if (pick==="earliest") pick=windows.map(w=>w.low);
+    if (pick==="latest") pick=windows.map(w=>w.high);
+    if (!pick && windows.every(w=>w.low===w.high)) pick=windows.map(w=>w.low);
+    if (!Array.isArray(pick)||pick.length!==windows.length) {
+      stop("pick","Choose each cut explicitly with --pick earliest, latest or comma-separated millisecond starts.",
+        "请确认每个切点。命令行可用 --pick earliest、latest 或按顺序填写逗号分隔的起始毫秒数。");
+    }
+    const items=[];
+    let start=0;
+    for (let i=0;i<windows.length;i++) {
+      const t=pick[i], {low,high,duration}=windows[i];
+      if (!Number.isSafeInteger(t)||t<low||t>high || t<=start)
+        stop("pick","Cut "+(i+1)+" must start at "+low+"–"+high+" ms.",
+          "切点 "+(i+1)+" 须在 "+low+" 至 "+high+" 毫秒之间。");
+      items.push([start,t]);start=t+duration;
+    }
+    items.push([start,end]);
+    return items;
+  }
+  return {MAX,LAST,track,msStamp,edits,csv,secondsCsv,conform,analyze,choose};
+})();
+if (typeof module==="object" && module.exports) module.exports=Cuts;
+
+(() => {
+const SAMPLE = ["1\n00:00:01,000 --> 00:00:02,400\nCheck the valves.\n\n2\n00:00:04,200 --> 00:00:06,000\nHold the blue cord.\n\n3\n00:00:08,800 --> 00:00:10,500\nKeep this rehearsal take.\n\n4\n00:00:12,800 --> 00:00:14,000\nLet the camera roll.\n\n5\n00:00:18,000 --> 00:00:19,300\nClear the field.\n\n6\n00:00:21,000 --> 00:00:22,500\nReady?\n\n7\n00:00:25,300 --> 00:00:26,900\nRelease the balloon.\n\n8\n00:00:29,500 --> 00:00:31,500\nLook above the hill.\n","1\n00:00:01,000 --> 00:00:02,400\nCheck the valves.\n\n2\n00:00:04,200 --> 00:00:06,000\nHold the blue cord.\n\n3\n00:00:08,000 --> 00:00:09,300\nClear the field.\n\n4\n00:00:11,000 --> 00:00:12,500\nReady?\n\n5\n00:00:15,300 --> 00:00:16,900\nRelease the balloon.\n\n6\n00:00:19,500 --> 00:00:21,500\nLook above the hill.\n","1\n00:00:00,700 --> 00:00:02,400\n检查阀门。\n\n2\n00:00:03,900 --> 00:00:05,800\n拉住蓝绳。\n\n3\n00:00:06,200 --> 00:00:07,600\n先别松手。\n\n4\n00:00:09,900 --> 00:00:12,100\n再排练一次。\n\n5\n00:00:16,900 --> 00:00:18,700\n前面的人请让开。\n\n6\n00:00:20,900 --> 00:00:22,500\n准备好了吗？\n\n7\n00:00:25,000 --> 00:00:27,100\n放飞气球！\n\n8\n00:00:28,900 --> 00:00:31,500\n看，山顶上面。\n","Start,End,Name\n0,6,\"Blue cord, held\"\n11,,Marker\n16,31.5,Release\n"];
+"use strict";
+const screen = $("desk");
+const cn = {
+  shift:"整体偏移与校速",cut:"剪辑后校时",jump:"只从某一段开始错位？试试剪辑后校时 →",
+  title:"剪辑后，字幕该从哪一秒开始改？",
+  lead:"对照同一语言的长短两版字幕，找出删减范围，再检查译文会受什么影响。",
+  demo:"试用气球示例",clear:"清空",infer:"对照两版字幕",known:"使用保留清单",local:"本机处理 · UTF-8 · 每份 6 MiB 以内",
+  full:"原版参考字幕",short:"短版参考字幕",third:"待处理的字幕",csv:"保留清单",units:"CSV 时间单位",ms:"Cutline · 毫秒",
+  seconds:"LosslessCut · 秒",rules:"参考字幕 A、B 的保留台词和时长须一致。支持 SRT 或 WebVTT。C 可以是另一种语言。",
+  csvRules:"按文件顺序保留片段。请核对单位及跳过的标记。LosslessCut 请选秒数格式，不支持帧数文件。",
+  csvDemo:"试用秒数 CSV",endButton:"设置原片时长",apply:"应用",until:"原片截止时间（毫秒）",
+  endHint:"留空则取原版参考或待处理字幕的最后结束时间。给视频用的 CSV 请计入片尾无字幕的时段。",
+  original:"原片",current:"剪后",cutWhich:"切点",start:"删减起点",exact:"起点（毫秒）",
+  affected:"只看受影响",every:"全部字幕",explain:"对照最早、最晚和当前选择。即使两端的结果相同，中间某个切点仍可能把一句话拆开。",
+  prev:"上一页",next:"下一页",output:"导出",confirm:"我已对照片源，核对了所选切点。",
+  download:"保存字幕",audit:"时间对照表",windows:"候选范围",
+  privacy:"字幕文件含台词。CSV 和 JSON 不含台词和文件名，但时间分布仍可能让人辨认出片源。",
+  limits:"在什么条件下能推断切点？",
+  limitsA:"两条参考轨须按时间排列，内部无交叠。开头时间相同，首尾字幕相同。每个连续片段至少有两条未改动的参考字幕。可以删除整句和无字幕的间隔。",
+  limitsB:"每次偏移跳变按一段连续删减处理。仅凭字幕无法确定视频的精确剪切帧。语速变化、参考台词被截断、新增片段或重复句有歧义时请使用已知的保留清单。",
+  limitsC:"导出 WebVTT 会略去 NOTE 注释，保留样式、区域、标识和字幕设置。不支持外部时间映射或行内卡拉 OK 时间码。",
+  evidence:"查看切点前后的参考台词",preview:"对照本地剪辑版视频或音频试听",
+  watchHint:"请打开短版媒体，定位到剪接处或保留的台词，用播放器控制播放。字幕只在当前页面显示。",
+  attach:"打开剪辑版媒体",toJoin:"定位到剪接处",release:"移除媒体",
+  noVideo:"只处理字幕，不上传或修改视频。",source:"项目源码与指南 · MIT"
+};
+const labels=Array.from(document.querySelectorAll("[data-ui]"),el=>[el,el.textContent]);
+let lang=navigator.language.toLowerCase().startsWith("zh"), known=false;
+let data={},sampleFiles=false,active=null,choice=0,only=true,page=0,warning=null;
+let player=null,mediaURL="",mediaFailed=false;
+let pending=new Set(),serial={Full:0,Edit:0,Target:0,CSV:0},frame=0;
+const sides=Object.keys(serial);
+const tr=(en,zh)=>lang?zh:en;
+const msec=ms=>Cuts.msStamp(ms).replace(/^00:/,"");
+const range=(a,b)=>msec(a)+"–"+msec(b);
+const dur=ms=> (ms/1000).toFixed(3).replace(/\.?0+$/,"")+tr(" s"," 秒");
+const node=(kind,text,cls)=>{
+  const el=document.createElement(kind);
+  if(text!=null)el.textContent=text;
+  if(cls)el.className=cls;
+  return el;
+};
+const pressed=(id,state)=>$(id).setAttribute("aria-pressed",String(state));
+const required=()=>known?["Target","CSV"]:["Full","Edit","Target"];
+function language() {
+  for(const [item,en] of labels)item.textContent=tr(en,cn[item.dataset.ui]);
+  $("cutLang").textContent=tr("中文","English");
+  $("cutLang").lang=tr("zh-CN","en");
+  document.documentElement.lang=tr("en","zh-CN");
+  $("studio").lang="en";
+}
+function message() {
+  const status=$("cutStatus");
+  status.classList.toggle("problem",!!warning);
+  if(warning) status.textContent=tr(warning.message,warning.zh||warning.message);
+  else if(pending.size) status.textContent=tr("Reading local files…","正在读取本地文件…");
+  else if(required().some(x=>!data[x])) status.textContent=tr(
+    "Choose a file for each empty slot or try the sample.","请点击空位选择文件，也可以拖入文件或载入示例。");
+  else status.textContent="";
+}
+function inputs() {
+  $("drops").classList.toggle("known",known);
+  pressed("known",known);pressed("infer",!known);
+  for(const id of ["unitsWrap","csvRules","csvDemo"])$(id).hidden=!known;
+  for(const id of ["rules","endButton"])$(id).hidden=known;
+  $("endOptions").hidden=known||$("endButton").getAttribute("aria-expanded")!=="true";
+  for(const side of sides) {
+    const value=data[side];
+    $("load"+side).hidden=!required().includes(side);
+    const field=$("name"+side);
+    field.textContent=value ? value.name : pending.has(side) ? "…" : tr("Choose or drop","选择或拖入");
+    field.title=value?.name||"";
+  }
+  message();
+}
+
+function clearResults() {
+  cancelAnimationFrame(frame);frame=0;
+  if(player)player.pause();
+  releaseCaptions();
+  $("anchorLines").replaceChildren();
+  $("watchText").textContent="";
+  active=null;warning=null;page=choice=0;
+  $("cutOutput").hidden=true;$("agreed").checked=false;
+  $("cueRows").replaceChildren();$("cutWhich").replaceChildren();$("join").replaceChildren();
+  for(const id of ["saveTrack","saveKeep","saveMap","saveSeconds","saveWindows"])$(id).disabled=true;
+}
+function resetFiles() {
+  detachMedia();
+  for(const key of sides)serial[key]++;
+  data={};pending.clear();sampleFiles=false;
+  $("endMs").value="";
+  $("endButton").setAttribute("aria-expanded","false");
+  clearResults();
+}
+function preview(target,ranges) {
+  const result=Cuts.conform(target,ranges,false);
+  const bySource=new Map();
+  for(const row of result.audit.rows) {
+    const k=row.source_cue;
+    if(!bySource.has(k)) bySource.set(k,[]);
+    bySource.get(k).push(row.after);
+  }
+  return {ranges,audit:result.audit,bySource,ext:result.ext};
+}
+function evaluateInputs() {
+  clearResults(); inputs();
+  if(pending.size||required().some(x=>!data[x]))return;
+  const target=data.Target.track;
+  try {
+    if(known) {
+      const {items,markers}=Cuts.edits(data.CSV.raw,$("units").value);
+      active={target,markers,now:preview(target,items),report:null,positions:[]};
+    } else {
+      const raw=$("endMs").value.trim();
+      if($("endMs").validity.badInput||(raw&&!/^\d{1,11}$/.test(raw))) {
+        throw {message:"Use an integer end time in milliseconds.",zh:"请用整数毫秒填写截止时间。"};
+      }
+      const report=Cuts.analyze(data.Full.track,data.Edit.track,target,raw?Number(raw):undefined);
+      const early=preview(target,Cuts.choose(report,"earliest"));
+      const late=report.windows.some(x=>x.low!==x.high)?preview(target,Cuts.choose(report,"latest")):early;
+      active={target,report,early,late,now:early,positions:report.windows.map(w=>w.low)};
+    }
+    only=!!active.report?.affected.length;
+    render();
+  } catch(e) {clearResults();warning=e;message();}
+}
+function demo(useCSV) {
+  resetFiles();sampleFiles=true;known=useCSV;
+  const [all,edited,translation,list]=SAMPLE;
+  data.Target={name:"translation.srt",track:Cuts.track(translation)};
+  if(known){
+    data.CSV={name:"segments.csv",raw:list};
+    $("units").value="seconds";
+  } else {
+    data.Full={name:"full.srt",track:Cuts.track(all)};
+    data.Edit={name:"edited.srt",track:Cuts.track(edited)};
+    $("units").value="ms";
+  }
+  evaluateInputs();
+}
+
+async function upload(side,files) {
+  if(!files.length)return;
+  if(sampleFiles)resetFiles();
+  const ticket=++serial[side];
+  delete data[side];
+  pending.add(side);
+  clearResults();inputs();
+  try {
+    if(files.length!==1||files[0].size>Cuts.MAX) throw Error();
+    const raw=new TextDecoder("utf-8",{fatal:true}).decode(await files[0].arrayBuffer());
+    if (ticket!==serial[side])return;
+    data[side]=side==="CSV"?{raw,name:files[0].name}:{track:Cuts.track(raw),name:files[0].name};
+    pending.delete(side);
+    evaluateInputs();
+  }catch(e) {
+    if(ticket!==serial[side])return;
+    pending.delete(side);
+    warning=e.zh?e:{message:"Choose one UTF-8 file up to 6 MiB.",zh:"每次请用一份 UTF-8 文件，最大 6 MiB。"};
+    inputs();
+  }
+}
+
+function drawing() {
+  const svg=$("join"), {now,report}=active;
+  const ranges=now.ranges;
+  const span=report?.end||Math.max(...ranges.map(pair=>pair[1]));
+  const scale=Math.max(span,now.audit.duration);
+  $("duration").textContent=known ? tr("Output ","输出 ")+msec(now.audit.duration) :
+    msec(span)+" → "+msec(now.audit.duration);
+  svg.replaceChildren();
+  $("graphic").hidden=ranges.length>250;
+  if ($("graphic").hidden)return;
+  const toX=ms=>1000*ms/scale;
+  function graphic(tag,attrs,cls) {
+    const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+    el.setAttribute("class",cls);
+    for (const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+    svg.append(el);
+  }
+  const bar=(start,end,y,cls)=>graphic("rect",{x:toX(start),y,width:Math.max(.4,toX(end-start)),height:30,rx:3},cls);
+  bar(0,span,0,known?"bed":"removed");
+  bar(0,now.audit.duration,100,"bed");
+  let time=0;
+  for (const [a,b] of ranges) {
+    const end=time+b-a;
+    graphic("polygon",{points:[toX(a)+",29",toX(b)+",29",toX(end)+",101",toX(time)+",101"].join(" ")},"ribbon");
+    bar(a,b,0,"kept");bar(time,end,100,"kept");
+    time=end;
+  }
+  if(report) {
+    for(const [side,y] of [[data.Full.track,8],[data.Edit.track,108]]) {
+      if (side.cues.length>450)continue;
+      for(const r of side.cues)graphic("rect",{x:toX(r.start),y,width:Math.max(.7,toX(r.end-r.start)),height:14,rx:2},"tick");
+    }
+    if (report.windows.length) {
+      const start=active.positions[choice],remove=report.windows[choice].duration;
+      graphic("rect",{x:toX(start),y:2,width:Math.max(.6,toX(remove)),height:26,rx:3},"focus");
+    }
+  }
+  $("axis").replaceChildren(...[0,1,2,3,4].map(k=>node("span",dur(Math.round(scale*k/4)))));
+}
+
+function controls(reset) {
+  const r=active.report,n=active.now.audit;
+  $("adjust").hidden=!r?.windows.length;
+  if(!r) {
+    $("resultTitle").textContent=tr(n.edits+" kept ranges · "+n.output_cues+" output cues",
+      "保留 "+n.edits+" 段 · 输出 "+n.output_cues+" 条字幕");
+    $("clipSummary").textContent=tr("Playback follows CSV row order. Skipped markers · "+active.markers,
+      "按 CSV 的行序播放，已跳过 "+active.markers+" 个没有结束时间的标记。");
+    return;
+  }
+  $("resultTitle").textContent=r.windows.length ?
+    tr("Shorter by "+dur(r.removed)+" · "+r.windows.length+(r.windows.length===1?" cut":" cuts"),
+       "缩短 "+dur(r.removed)+" · "+r.windows.length+" 处删减") :
+    tr("No timing change between reference cues","参考字幕之间未发现时间跳变");
+  $("clipSummary").textContent=tr("Green · kept    /    Orange · removed    /    Inset bars · reference captions",
+    "绿色为保留片段，橙色为删减片段，内部短条标记参考字幕。");
+  if(data.Full.track.cues.length>450) $("clipSummary").textContent=tr("Green · kept    /    Orange · removed","绿色为保留片段，橙色为删减片段。");
+  if(n.edits>250)$("clipSummary").textContent=tr("Timeline preview is limited to 250 ranges. All edits are included below.",
+    "超过 250 个区间时不绘制示意图。下方仍按完整清单处理。");
+  if(!r.windows.length)return;
+  const w=r.windows[choice], t=active.positions[choice], fixed=w.low===w.high;
+  const selector=$("cutWhich");
+  if(reset) {
+    const opts=document.createDocumentFragment();
+    r.windows.forEach((cut,i)=>{
+      opts.append(new Option((i+1)+" / "+r.windows.length+" · A"+cut.from+" → A"+cut.to,i));
+    });
+    selector.replaceChildren(opts);
+  }
+  selector.value=String(choice);
+  selector.disabled=r.windows.length===1;
+  $("removeLength").textContent=tr("Remove ","删去 ")+dur(w.duration);
+  const slider=$("cutStart"), manual=$("exact");
+  for(const field of [slider,manual]) {
+    field.min=w.low;field.max=w.high;field.value=t;field.disabled=fixed;
+  }
+  $("readout").textContent=range(t,t+w.duration);
+  slider.setAttribute("aria-valuetext",msec(t));
+  for (const [id,v,en,zh] of [["early",w.low,"Earliest","最早"],["late",w.high,"Latest","最晚"]]) {
+    $(id).textContent=tr(en,zh)+" "+msec(v);
+    $(id).disabled=fixed;pressed(id,v===t);
+  }
+  $("setExact").disabled=fixed;
+  $("joinNote").textContent=(fixed ? tr("Only one millisecond start fits. ","只有一个可行的毫秒起点。") :
+    tr("Any start inside this range fits the reference. ","范围内的任一起点都符合参考字幕。"))+
+    tr("Target cues affected by this cut · "+w.affected.length+". Confirm against the actual video.",
+       "当前这一处有 "+w.affected.length+" 条待处理字幕可能改变，请对照片源确认。");
+  $("joinNote").classList.remove("problem");
+  const around=$("anchorLines");
+  around.replaceChildren();
+  for(const [name,cues,index] of [["A",data.Full.track.cues,w.from],["A",data.Full.track.cues,w.to],
+      ["B",data.Edit.track.cues,w.afterReference],["B",data.Edit.track.cues,w.afterReference+1]]) {
+    const cue=cues[index-1],row=node("div");
+    row.append(node("b",name+index),node("code",range(cue.start,cue.end)),
+               node("span",cue.body.length>400?cue.body.slice(0,400)+"…":cue.body));
+    around.append(row);
+  }
+}
+function cell(view,i,label,current) {
+  const box=node("div",null,current?"chosen":"");
+  box.append(node("small",label));
+  const spans=view.bySource.get(i);
+  if (!spans) box.append(node("span",tr("Removed","不保留"),"gone"));
+  else {
+    for(const interval of spans.slice(0,6)) box.append(node("code",range(...interval)));
+    if(spans.length>6) box.append(node("span",tr((spans.length-6)+" more · see timing map",
+      "另有 "+(spans.length-6)+" 段，详见时间对照表"),"more"));
+  }
+  return box;
+}
+function cues() {
+  const {now,early,late,report:r,target}=active;
+  const result=$("cueRows");
+  result.replaceChildren();
+  $("filterSet").hidden=!r?.affected.length;
+  $("diffExplanation").hidden=!r?.windows.length;
+  $("affectedTitle").textContent=r ?
+    tr(r.affected.length+" of "+r.target+" target cues may change",
+       r.target+" 条待处理字幕中有 "+r.affected.length+" 条受切点选择影响") :
+    tr("Review each source cue","按原字幕逐条复核");
+  pressed("atRisk",only);pressed("everyCue",!only);
+  const subset=only?r.affected:null;
+  const count=subset?subset.length:target.cues.length;
+  const start=page*8,stop=Math.min(start+8,count);
+  for(let j=start;j<stop;j++) {
+    const index=subset?subset[j]:j+1, source=target.cues[index-1];
+    const row=node("div",null,r?.windows.length?"cue":"cue direct");
+    row.dataset.cue=index;
+    const left=node("div");
+    left.append(node("small",tr("Cue ","第 ")+index+tr(""," 条")),
+                node("strong",source.body.length>240?source.body.slice(0,240)+"…":source.body),
+                node("code",range(source.start,source.end)));
+    row.append(left);
+    if (r?.windows.length) row.append(cell(early,index,tr("Earliest","最早"),false),cell(late,index,tr("Latest","最晚"),false));
+    const selected=cell(now,index,tr("Chosen","当前"),true);
+    const first=now.bySource.get(index)?.[0];
+    if (first && player && !mediaFailed) {
+      const jump=node("button",tr("Go to cue","定位台词"),"seek");
+      jump.onclick=()=>seek(first[0]);
+      selected.append(jump);
+    }
+    row.append(selected);
+    result.append(row);
+  }
+  $("cutPaging").hidden=count<=8;
+  $("pageBack").disabled=page===0;$("pageForward").disabled=stop>=count;
+  $("pageRange").textContent=(start+1)+"–"+stop+" / "+count;
+}
+function downloads() {
+  if (!active)return;
+  const {now,report}=active, n=now.audit;
+  const confirm=!!report?.windows.length;
+  const ready=!warning && !frame && (!confirm || $("agreed").checked);
+  $("confirmWrap").hidden=!confirm;
+  $("countsLine").textContent=tr("Output "+n.output_cues+" · Clipped "+n.clipped_outputs+" · Removed "+n.unseen_cues,
+    "输出 "+n.output_cues+" 条 · "+n.clipped_outputs+" 条被截短 · "+n.unseen_cues+" 条未保留");
+  $("saveTrack").textContent=tr("Save ","保存 ")+now.ext.toUpperCase();
+  $("saveTrack").disabled=!ready||!n.output_cues;
+  for(const id of ["saveKeep","saveSeconds","saveMap"])$(id).disabled=!ready;
+  $("saveWindows").hidden=known;$("saveWindows").disabled=!report;
+  $("agreed").disabled=!!warning||!!frame;
+}
+function render(reset=true) {
+  $("cutOutput").hidden=!active;
+  if (!active)return;
+  drawing();controls(reset);cues();downloads();refreshMedia();
+}
+function invalid(e) {
+  warning=e;
+  $("joinNote").textContent=tr(e.message,e.zh||e.message);
+  $("joinNote").classList.add("problem");
+  $("agreed").checked=false;
+  downloads();
+}
+function selectStart(ms) {
+  if (!active?.report?.windows.length)return;
+  cancelAnimationFrame(frame);frame=0;
+  $("agreed").checked=false;warning=null;
+  const values=active.positions.slice();values[choice]=ms;
+  try {
+    const ranges=Cuts.choose(active.report,values);
+    const now=preview(active.target,ranges);
+    active.positions=values;active.now=now;
+    render(false);
+  } catch(e) { invalid(e); }
+}
+function queueStart() {
+  if(!active)return;
+  cancelAnimationFrame(frame);
+  const ms=Number($("cutStart").value);
+  $("agreed").checked=false;
+  frame=requestAnimationFrame(()=>selectStart(ms));
+  downloads();
+}
+function switchInput(value) {
+  if(value===known)return;
+  if(sampleFiles){demo(value);return;}
+  known=value;evaluateInputs();
+}
+
+for(const side of sides) {
+  const picker=$("file"+side),button=$("load"+side);
+  button.onclick=()=>picker.click();
+  picker.onchange=()=>{
+    const files=Array.from(picker.files);
+    picker.value="";upload(side,files);
+  };
+  button.ondragover=e=>{e.preventDefault();button.classList.add("over");};
+  button.ondragleave=()=>button.classList.remove("over");
+  button.ondrop=e=>{
+    e.preventDefault();button.classList.remove("over");
+    upload(side,Array.from(e.dataTransfer.files));
+  };
+}
+screen.addEventListener("dragover",e=>e.preventDefault());
+screen.addEventListener("drop",e=>e.preventDefault());
+$("units").onchange=evaluateInputs;
+$("infer").onclick=()=>switchInput(false);
+$("known").onclick=()=>switchInput(true);
+$("flight").onclick=()=>demo(false);
+$("cutClear").onclick=()=>{resetFiles();inputs();};
+$("csvDemo").onclick=()=>demo(true);
+$("endButton").onclick=()=>{
+  const show=$("endOptions").hidden;
+  $("endButton").setAttribute("aria-expanded",String(show));$("endOptions").hidden=!show;
+  if(show)$("endMs").focus();
+};
+$("endMs").oninput=()=>{clearResults();message();};
+$("endMs").onkeydown=e=>{if(e.key==="Enter")evaluateInputs();};
+$("useEnd").onclick=evaluateInputs;
+$("cutWhich").onchange=()=>{
+  cancelAnimationFrame(frame);frame=0;
+  choice=Number($("cutWhich").value);warning=null;render(false);
+};
+$("early").onclick=()=>selectStart(active.report.windows[choice].low);
+$("late").onclick=()=>selectStart(active.report.windows[choice].high);
+$("cutStart").oninput=queueStart;
+$("exact").oninput=()=>{
+  cancelAnimationFrame(frame);frame=0;
+  invalid({message:"Apply this start time to update the preview.",zh:"请点击应用刷新预览。"});
+};
+$("setExact").onclick=()=>selectStart(/^\d+$/.test($("exact").value)?Number($("exact").value):NaN);
+$("exact").onkeydown=e=>{if(e.key==="Enter")$("setExact").click();};
+$("atRisk").onclick=()=>{only=true;page=0;cues();};
+$("everyCue").onclick=()=>{only=false;page=0;cues();};
+$("pageBack").onclick=()=>{page--;cues();};
+$("pageForward").onclick=()=>{page++;cues();};
+$("agreed").onchange=downloads;
+$("saveTrack").onclick=()=>{
+  const result=Cuts.conform(active.target,active.now.ranges);
+  downloadText("conformed."+result.ext,result.text,result.ext==="vtt"?"text/vtt;charset=utf-8":"text/plain;charset=utf-8");
+};
+$("saveKeep").onclick=()=>downloadText("keep.csv",Cuts.csv(active.now.ranges),"text/csv;charset=utf-8");
+$("saveSeconds").onclick=()=>downloadText("segments.csv",Cuts.secondsCsv(active.now.ranges),"text/csv;charset=utf-8");
+$("saveMap").onclick=()=>downloadText("timing.json",JSON.stringify(active.now.audit)+"\n","application/json");
+$("saveWindows").onclick=()=>downloadText("cuts.json",JSON.stringify(active.report)+"\n","application/json");
+$("cutLang").onclick=()=>{
+  lang=!lang;language();
+  if(active && warning) {warning=null;controls(false);}
+  inputs();render();
+};
+let started=false;
+function route() {
+  const cut=location.hash==="#cuts" || location.hash==="#edits";
+  if(!cut && player)player.pause();
+  $("studio").hidden=cut;screen.hidden=!cut;
+  $("openCuts").setAttribute("aria-current",cut?"page":"false");
+  $("openShift").setAttribute("aria-current",cut?"false":"page");
+  if(cut&&!started){demo(location.hash==="#edits");started=true;}
+}
+window.addEventListener("hashchange",()=>{route();window.scrollTo(0,0);});
+
+// A local object URL only. Do not derive a URL from a file name or a caption.
+let captionNode=null,captionURL="",captionModel=null;
+function releaseCaptions() {
+  if(captionNode)captionNode.remove();
+  if(captionURL)URL.revokeObjectURL(captionURL);
+  captionNode=null;captionModel=null;captionURL="";
+}
+function mountCaptions() {
+  if(player!==$("movie")||!active||mediaFailed)return;
+  if(captionNode && active.now===captionModel) {
+    captionNode.label=tr("Retimed","校时字幕");return;
+  }
+  releaseCaptions();
+  const parts=["WEBVTT\n\n"];
+  // Cap only the in-player text. The text panel and downloaded
+  // time map still follow the complete list of selected outputs.
+  let size=0;
+  for(const row of active.now.audit.rows) {
+    const body=active.target.cues[row.source_cue-1].body.slice(0,500)
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    size+=body.length+40;
+    if(size>4000000 || parts.length>20000)return;
+    parts.push(Cuts.msStamp(row.after[0])+" --> "+Cuts.msStamp(row.after[1])+"\n"+body+"\n\n");
+  }
+  if(parts.length===1)return;
+  captionURL=URL.createObjectURL(new Blob(parts,{type:"text/vtt"}));
+  captionNode=document.createElement("track");
+  captionNode.kind="captions";
+  captionNode.label=tr("Retimed","校时字幕");
+  captionNode.srclang="und";
+  captionNode.default=true;
+  captionNode.src=captionURL;
+  player.append(captionNode);
+  captionNode.track.mode="showing";
+  captionModel=active.now;
+}
+function detachMedia() {
+  releaseCaptions();
+  const old=player;
+  player=null;
+  if(old) {
+    old.ontimeupdate=old.onloadedmetadata=old.onseeked=old.onerror=null;
+    old.pause();
+    old.removeAttribute("src");
+    old.load();
+    old.hidden=true;
+  }
+  if(mediaURL)URL.revokeObjectURL(mediaURL);
+  mediaURL="";mediaFailed=false;
+  $("watchStatus").textContent=$("watchText").textContent=$("watchTime").textContent="";
+  $("watchPanel").hidden=true;
+  $("toJoin").disabled=$("release").disabled=true;
+}
+function showFrame() {
+  if(!player || mediaFailed || !active)return;
+  const time=Math.round(player.currentTime*1000);
+  $("watchTime").textContent=msec(time);
+  const lines=[];
+  // Output is ordered by start. Keep the review panel small on dense tracks.
+  for(const row of active.now.audit.rows) {
+    if(row.after[0]>time)break;
+    if(time>=row.after[1])continue;
+    if(lines.length===4){lines.push("…");break;}
+    const text=active.target.cues[row.source_cue-1].body;
+    lines.push(text.length>500?text.slice(0,500)+"…":text);
+  }
+  $("watchText").textContent=lines.join("\n")||"—";
+}
+function refreshMedia() {
+  const status=$("watchStatus");
+  status.classList.toggle("problem",mediaFailed);
+  $("movie").setAttribute("aria-label",tr("Local edited video","本地剪辑版视频"));
+  $("sound").setAttribute("aria-label",tr("Local edited audio","本地剪辑版音频"));
+  $("watchPanel").hidden=!player||mediaFailed;
+  $("release").disabled=!player;
+  $("toJoin").hidden=!active?.report?.windows.length;
+  const loaded=player && !mediaFailed && Number.isFinite(player.duration);
+  $("toJoin").disabled=!loaded;
+  if(mediaFailed) {
+    status.textContent=tr("Cannot play this file. Choose another local audio or video format.",
+      "当前浏览器无法播放该文件，请换用其他音视频格式。");
+  } else if(loaded && active) {
+    const ms=Math.round(player.duration*1000);
+    status.textContent=tr("Media length ","媒体时长 ")+msec(ms)+
+      (Math.abs(active.now.audit.duration-ms)>250 ? tr(" · Different from the timeline. Check cuts and trailing silence.",
+        " · 与剪辑时间线长度不同，请核对切点与片尾留白。"):"");
+  } else status.textContent=player?tr("Loading…","正在载入…"):"";
+  mountCaptions();
+  showFrame();
+}
+function seek(time) {
+  if(!player||mediaFailed)return;
+  $("listen").open=true;
+  player.pause();
+  if(!Number.isFinite(player.duration)||time>=player.duration*1000) {
+    $("watchStatus").textContent=tr("This cue is outside the playable range.","此处超出可播放的时间范围。");
+  } else {
+    player.currentTime=time/1000;
+    refreshMedia();
+  }
+  player.focus();
+  $("listen").scrollIntoView({block:"nearest"});
+}
+$("attach").onclick=()=>$("mediaInput").click();
+$("release").onclick=()=>{detachMedia();if(active){refreshMedia();cues();}};
+$("listen").ontoggle=()=>{if(!$("listen").open && player)player.pause();};
+$("mediaInput").onchange=e=>{
+  const file=e.target.files[0];e.target.value="";
+  if(!file||!active)return;
+  detachMedia();
+  player=$(file.type.startsWith("audio/")||/\.(mp3|m4a|aac|ogg|opus|flac|wav)$/i.test(file.name)?"sound":"movie");
+  mediaURL=URL.createObjectURL(file);
+  player.hidden=false;
+  player.ontimeupdate=player.onseeked=showFrame;
+  player.onloadedmetadata=refreshMedia;
+  player.onerror=()=>{mediaFailed=true;refreshMedia();if(active)cues();};
+  player.src=mediaURL;
+  refreshMedia();cues();
+};
+$("toJoin").onclick=()=>{
+  if(!active?.report?.windows.length)return;
+  const edge=active.now.ranges.slice(0,choice+1).reduce((total,[a,b])=>total+b-a,0);
+  seek(edge);
+};
+window.addEventListener("pagehide",()=>{if(player)player.pause();});
+
+language();route();
+})();
 </script>
 </body>
 </html>

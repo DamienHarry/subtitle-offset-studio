@@ -20,6 +20,6 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - run: node --test timing.test.cjs
+      - run: node --test cuts.test.cjs timing.test.cjs
       - run: node --test cues.test.cjs
         working-directory: rehearsal
