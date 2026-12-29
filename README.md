@@ -26,10 +26,8 @@ Set the constant offset at time zero, then enter additional seconds per elapsed 
 
 If a recording drifts, match the same two spoken moments near the beginning and end of the video. Expand **Fit two measured times**, enter timestamps or seconds with up to three decimal places, then choose **Use measurements and preview**.
 
-| Moment | Subtitle | Video |
-| --- | --- | --- |
-| Early | 00:00:10.000 | 00:00:09.500 |
-| Late | 01:00:10.000 | 01:00:11.500 |
+- **Early match.** Pair `00:00:10.000` in the subtitles with `00:00:09.500` in the video.
+- **Late match.** Pair `01:00:10.000` in the subtitles with `01:00:11.500` in the video.
 
 This example adds two seconds of delay per hour. The correction at time zero is about −0.505556 s. The tool computes one linear time scale and an intercept, then rounds each corrected boundary to milliseconds. It keeps retained cues at least one millisecond long. The fit assumes a single uninterrupted recording. For a cut or repeated scene, use [Cutline Conform](https://github.com/DamienHarry/cutline-conform).
 
